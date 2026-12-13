@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.8-2026-11-23-anatomie-dessin">
+<meta name="app-build" content="v16.9-2026-12-13-fiches-express-2025">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -4968,6 +4968,64 @@ function autoTakeQ(it){
   });
 }
 // ════════════════════════════════════════
+// MISE À JOUR DES FICHES EXPRESS (annales 2024-2025, décembre 2026)
+// Ajoute aux fiches express d'Informatique médicale les notions des nouveaux sujets.
+// Une seule fois par cours : repère dans la fiche + deck.fxMaj ; rien n'est retiré de la fiche existante.
+// ════════════════════════════════════════
+var FXMAJ_URL='maj/fx-2026-12-13.json',FXMAJ_BUSY=false;
+function fxMajFind(sid,it){
+  var deck=null;
+  D.folders.forEach(function(f){(f.decks||[]).forEach(function(d){if(d.sid===sid)deck=d;});});
+  if(deck)return deck;
+  D.folders.forEach(function(f){
+    if(f.archived||!/informatique/.test(noAcc(f.name||'').toLowerCase()))return;
+    (f.decks||[]).forEach(function(d){var n=noAcc(d.name||'').toLowerCase();
+      if(!deck&&(it.kw||[]).some(function(k){return n.indexOf(noAcc(k).toLowerCase())>=0;}))deck=d;});
+  });
+  return deck;
+}
+function fxMajApply(h,it,mark){
+  h=String(h||'');
+  if(h.indexOf(mark)>=0)return null;
+  if(it.oneline)h=h.replace(/(<div class="oneline"><b class="t">[^<]*<\/b>)[\s\S]*?(<\/div>)/,function(m,a,b){return a+it.oneline+b;});
+  var i=h.search(/<section[^>]*23213A/i);
+  if(i<0)i=h.indexOf('<div class="foot"');
+  if(i<0)i=h.search(/<\/body>/i);
+  if(i<0)return h+it.add;
+  return h.slice(0,i)+it.add+'\n'+h.slice(i);
+}
+function fxMaj(){
+  if(FXMAJ_BUSY||!window.ficheStore)return Promise.resolve(0);
+  if(!D||!D.folders||!D.folders.length||navigator.onLine===false)return Promise.resolve(0);
+  FXMAJ_BUSY=true;
+  var n=0;
+  return fetch(FXMAJ_URL+'?_v='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(P){
+    var todo=[];
+    Object.keys(P.items).forEach(function(sid){
+      var it=P.items[sid],deck=fxMajFind(sid,it);
+      if(deck&&deck.fxMaj!==P.ver)todo.push([deck,it]);
+    });
+    return todo.reduce(function(pr,x){
+      return pr.then(function(){
+        var deck=x[0],it=x[1],kx='x_'+deck.id;
+        return window.ficheStore.get(kx).then(function(f){
+          if(!f||!f.html){console.warn('fiche express absente',deck.name);return;}
+          var h=fxMajApply(f.html,it,P.mark);
+          if(h===null){deck.fxMaj=P.ver;return;}
+          var o={html:h,rapport:f.rapport||''};
+          return window.ficheStore.set(kx,o).then(function(){FICHE_CACHE[kx]=o;deck.hasFicheX=true;deck.fxMaj=P.ver;n++;});
+        });
+      }).catch(function(e){console.warn('maj fiche express',e);});
+    },Promise.resolve()).then(function(){
+      if(todo.length)dbSave();
+      if(n){toast('Fiches express mises à jour : '+n+' cours (annales 2024-2025)');
+        if(CUR.deck&&document.getElementById('ficheArea')){try{renderFiche();}catch(e){}}}
+      return n;
+    });
+  }).catch(function(e){console.warn('maj fiches express',e);return 0;}).then(function(k){FXMAJ_BUSY=false;return k;});
+}
+window.fxMaj=fxMaj;
+// ════════════════════════════════════════
 // RÉCUPÉRATION DES COURS DISPARUS (bug de synchro d'octobre 2026)
 // Les cours préparés la nuit restent dans le Drive ; on les ré-importe via le Suivi (action « take »).
 // ════════════════════════════════════════
@@ -6445,6 +6503,7 @@ onAuthStateChanged(auth, async function(user){
     window.__appReady=true;
     toast('Connecté ✓');
     setTimeout(function(){ try{ if(window.autoImport) window.autoImport(false); }catch(e){ console.warn(e); } }, 2500);
+    setTimeout(function(){ try{ if(window.fxMaj) window.fxMaj(); }catch(e){ console.warn(e); } }, 6000);
   } else {
     CURRENT_USER=null;
     showLoginScreen();

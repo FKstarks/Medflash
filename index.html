@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.10-2026-12-13-fiches-express-v2">
+<meta name="app-build" content="v16.11-2026-12-13-fiches-express-v2b">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -4972,7 +4972,7 @@ function autoTakeQ(it){
 // Ajoute aux fiches express d'Informatique médicale les notions des nouveaux sujets.
 // Une seule fois par cours : repère dans la fiche + deck.fxMaj ; rien n'est retiré de la fiche existante.
 // ════════════════════════════════════════
-var FXMAJ_URL='maj/fx-v2-2026-12-13.json',FXMAJ_BUSY=false;
+var FXMAJ_URL='maj/fx-v2-2026-12-13.json',FXMAJ_BUSY=false,done=0;
 function fxMajFind(sid,it){
   var deck=null;
   D.folders.forEach(function(f){(f.decks||[]).forEach(function(d){if(d.sid===sid)deck=d;});});
@@ -4990,8 +4990,7 @@ function fxMajApply(h,it,mark){
   if(it.corps){
     // v2 : la fiche express entière est remplacée, on garde l'enveloppe (style) de la fiche existante
     if(/<body[^>]*>[\s\S]*<\/body>/i.test(h))return h.replace(/(<body[^>]*>)[\s\S]*(<\/body>)/i,function(m,a,b){return a+it.corps+b;});
-    var j=h.indexOf('<div class="page v2"');
-    return j>=0?h.slice(0,j)+it.corps:null;
+    return null; // pas d'enveloppe complète : on prendra celle de la fiche de révision
   }
   if(it.oneline)h=h.replace(/(<div class="oneline"><b class="t">[^<]*<\/b>)[\s\S]*?(<\/div>)/,function(m,a,b){return a+it.oneline+b;});
   var i=h.search(/<section[^>]*23213A/i);
@@ -5006,19 +5005,28 @@ function fxMaj(){
   FXMAJ_BUSY=true;
   var n=0;
   return fetch(FXMAJ_URL+'?_v='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(P){
-    var todo=[];
+    var todo=[],found=0;
     Object.keys(P.items).forEach(function(sid){
       var it=P.items[sid],deck=fxMajFind(sid,it);
+      if(deck)found++;
       if(deck&&deck.fxMaj!==P.ver)todo.push([deck,it]);
     });
+    if(!found){toast('Fiches express : cours d\'Informatique médicale introuvables');console.warn('fxMaj : aucun cours trouvé');}
     return todo.reduce(function(pr,x){
       return pr.then(function(){
         var deck=x[0],it=x[1],kx='x_'+deck.id;
         return window.ficheStore.get(kx).then(function(f){
-          if(!f||!f.html){console.warn('fiche express absente',deck.name);return;}
-          var h=fxMajApply(f.html,it,P.mark);
-          if(h===null){if(String(f.html).indexOf(P.mark)>=0)deck.fxMaj=P.ver;return;}
-          var o={html:h,rapport:f.rapport||''};
+          if(f&&f.html&&String(f.html).indexOf(P.mark)>=0){deck.fxMaj=P.ver;done++;return;}
+          var h=f&&f.html?fxMajApply(f.html,it,P.mark):null;
+          if(h!==null)return h;
+          // pas de fiche express exploitable : on prend le style de la fiche de révision du cours
+          return window.ficheStore.get(deck.id).then(function(g){
+            var env=g&&g.html&&/<body[^>]*>[\s\S]*<\/body>/i.test(g.html)?g.html:'<!DOCTYPE html><html><head><meta charset="utf-8"></head><body></body></html>';
+            return fxMajApply(env,it,P.mark);
+          });
+        }).then(function(h){
+          if(typeof h!=='string')return;
+          var o={html:h,rapport:''};
           return window.ficheStore.set(kx,o).then(function(){FICHE_CACHE[kx]=o;deck.hasFicheX=true;deck.fxMaj=P.ver;n++;});
         });
       }).catch(function(e){console.warn('maj fiche express',e);});
@@ -5028,7 +5036,7 @@ function fxMaj(){
         if(CUR.deck&&document.getElementById('ficheArea')){try{renderFiche();}catch(e){}}}
       return n;
     });
-  }).catch(function(e){console.warn('maj fiches express',e);return 0;}).then(function(k){FXMAJ_BUSY=false;return k;});
+  }).catch(function(e){console.warn('maj fiches express',e);toast('Fiches express : mise à jour impossible ('+((e&&e.message)||e)+')');return 0;}).then(function(k){FXMAJ_BUSY=false;return k;});
 }
 window.fxMaj=fxMaj;
 // ════════════════════════════════════════
@@ -5176,7 +5184,7 @@ function autoImport(manual){
   }).then(function(){AUTO_BUSY=false;return n;});
 }
 window.autoImport=autoImport;
-document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&D.folders.length)autoImport(false);});
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&D.folders.length){autoImport(false);if(window.fxMaj&&window.__appReady)window.fxMaj();}});
 // L'appli installée reste souvent ouverte en arrière-plan : on revérifie aussi au retour sur la fenêtre et toutes les 10 minutes
 window.addEventListener('focus',function(){if(D.folders.length)autoImport(false);});
 setInterval(function(){if(D.folders.length&&document.visibilityState==='visible')autoImport(false);},10*60000);
@@ -6631,7 +6639,7 @@ document.getElementById('authEmail').addEventListener('keydown', function(e){
                     '<button class="pwa-close">&times;</button>',
                     {action: function(){
                       // URL différente = jamais servie depuis un cache -> version fraîche
-                      window.location.href = window.location.pathname + '?u=' + Date.now();
+                      window.location.href = window.location.pathname.replace(/index\.html$/,'') + 'index.html?u=' + Date.now();
                     }});
           }
         })

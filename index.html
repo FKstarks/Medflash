@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.14-2026-12-14-genetique-2025-2026">
+<meta name="app-build" content="v16.15-2026-12-14-genetique-corrige-2025-2026">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -4975,7 +4975,7 @@ function autoTakeQ(it){
 // Ajoute aux fiches express d'Informatique médicale les notions des nouveaux sujets.
 // Une seule fois par cours : repère dans la fiche + deck.fxMaj ; rien n'est retiré de la fiche existante.
 // ════════════════════════════════════════
-var FXMAJ_URLS=['maj/fx-v2-2026-12-13.json','maj/fx-gen-2026-12-14b.json'],FXMAJ_BUSY=false,done=0;
+var FXMAJ_URLS=['maj/fx-v2-2026-12-13.json','maj/fx-gen-2026-12-14c.json'],FXMAJ_BUSY=false,done=0;
 function fxMajFind(sid,it,fre){
   var deck=null;
   D.folders.forEach(function(f){(f.decks||[]).forEach(function(d){if(d.sid===sid)deck=d;});});

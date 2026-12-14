@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.11-2026-12-13-fiches-express-v2b">
+<meta name="app-build" content="v16.12-2026-12-14-fiches-express-genetique">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -4972,13 +4972,13 @@ function autoTakeQ(it){
 // Ajoute aux fiches express d'Informatique médicale les notions des nouveaux sujets.
 // Une seule fois par cours : repère dans la fiche + deck.fxMaj ; rien n'est retiré de la fiche existante.
 // ════════════════════════════════════════
-var FXMAJ_URL='maj/fx-v2-2026-12-13.json',FXMAJ_BUSY=false,done=0;
-function fxMajFind(sid,it){
+var FXMAJ_URLS=['maj/fx-v2-2026-12-13.json','maj/fx-gen-2026-12-14.json'],FXMAJ_BUSY=false,done=0;
+function fxMajFind(sid,it,fre){
   var deck=null;
   D.folders.forEach(function(f){(f.decks||[]).forEach(function(d){if(d.sid===sid)deck=d;});});
   if(deck)return deck;
   D.folders.forEach(function(f){
-    if(f.archived||!/informatique/.test(noAcc(f.name||'').toLowerCase()))return;
+    if(f.archived||!fre.test(noAcc(f.name||'').toLowerCase()))return;
     (f.decks||[]).forEach(function(d){var n=noAcc(d.name||'').toLowerCase();
       if(!deck&&(it.kw||[]).some(function(k){return n.indexOf(noAcc(k).toLowerCase())>=0;}))deck=d;});
   });
@@ -4999,24 +4999,22 @@ function fxMajApply(h,it,mark){
   if(i<0)return h+it.add;
   return h.slice(0,i)+it.add+'\n'+h.slice(i);
 }
-function fxMaj(){
-  if(FXMAJ_BUSY||!window.ficheStore)return Promise.resolve(0);
-  if(!D||!D.folders||!D.folders.length||navigator.onLine===false)return Promise.resolve(0);
-  FXMAJ_BUSY=true;
+function fxMajPack(url){
   var n=0;
-  return fetch(FXMAJ_URL+'?_v='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(P){
-    var todo=[],found=0;
+  return fetch(url+'?_v='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(P){
+    var todo=[],found=0,fre=new RegExp(P.folder||'informatique'),label=P.label||'Informatique médicale';
     Object.keys(P.items).forEach(function(sid){
-      var it=P.items[sid],deck=fxMajFind(sid,it);
+      var it=P.items[sid],deck=fxMajFind(sid,it,fre);
       if(deck)found++;
-      if(deck&&deck.fxMaj!==P.ver)todo.push([deck,it]);
+      if(deck&&deck.fxMaj!==P.ver&&!(deck.fxMajList||[]).includes(P.ver))todo.push([deck,it]);
     });
-    if(!found){toast('Fiches express : cours d\'Informatique médicale introuvables');console.warn('fxMaj : aucun cours trouvé');}
+    if(!found){toast('Fiches express : cours de '+label+' introuvables');console.warn('fxMaj : aucun cours trouvé',url);}
+    function stamp(deck){deck.fxMaj=P.ver;deck.fxMajList=(deck.fxMajList||[]).concat([P.ver]);}
     return todo.reduce(function(pr,x){
       return pr.then(function(){
         var deck=x[0],it=x[1],kx='x_'+deck.id;
         return window.ficheStore.get(kx).then(function(f){
-          if(f&&f.html&&String(f.html).indexOf(P.mark)>=0){deck.fxMaj=P.ver;done++;return;}
+          if(f&&f.html&&String(f.html).indexOf(P.mark)>=0){stamp(deck);done++;return;}
           var h=f&&f.html?fxMajApply(f.html,it,P.mark):null;
           if(h!==null)return h;
           // pas de fiche express exploitable : on prend le style de la fiche de révision du cours
@@ -5027,16 +5025,25 @@ function fxMaj(){
         }).then(function(h){
           if(typeof h!=='string')return;
           var o={html:h,rapport:''};
-          return window.ficheStore.set(kx,o).then(function(){FICHE_CACHE[kx]=o;deck.hasFicheX=true;deck.fxMaj=P.ver;n++;});
+          return window.ficheStore.set(kx,o).then(function(){FICHE_CACHE[kx]=o;deck.hasFicheX=true;stamp(deck);n++;});
         });
       }).catch(function(e){console.warn('maj fiche express',e);});
     },Promise.resolve()).then(function(){
       if(todo.length)dbSave();
-      if(n){toast('Fiches express refaites : '+n+' cours (Informatique médicale)');
-        if(CUR.deck&&document.getElementById('ficheArea')){try{renderFiche();}catch(e){}}}
+      if(n)toast('Fiches express refaites : '+n+' cours ('+label+')');
       return n;
     });
-  }).catch(function(e){console.warn('maj fiches express',e);toast('Fiches express : mise à jour impossible ('+((e&&e.message)||e)+')');return 0;}).then(function(k){FXMAJ_BUSY=false;return k;});
+  }).catch(function(e){console.warn('maj fiches express',url,e);toast('Fiches express : mise à jour impossible ('+((e&&e.message)||e)+')');return 0;});
+}
+function fxMaj(){
+  if(FXMAJ_BUSY||!window.ficheStore)return Promise.resolve(0);
+  if(!D||!D.folders||!D.folders.length||navigator.onLine===false)return Promise.resolve(0);
+  FXMAJ_BUSY=true;
+  var tot=0;
+  return FXMAJ_URLS.reduce(function(pr,u){return pr.then(function(){return fxMajPack(u).then(function(k){tot+=k||0;});});},Promise.resolve()).then(function(){
+    if(tot&&CUR.deck&&document.getElementById('ficheArea')){try{renderFiche();}catch(e){}}
+    FXMAJ_BUSY=false;return tot;
+  });
 }
 window.fxMaj=fxMaj;
 // ════════════════════════════════════════

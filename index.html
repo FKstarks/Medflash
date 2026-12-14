@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.17-2026-12-14-biomedecine-quantitative">
+<meta name="app-build" content="v16.18-2026-12-14-correctif-connexion">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -6650,7 +6650,7 @@ document.getElementById('authEmail').addEventListener('keydown', function(e){
       fetch('index.html?_v=' + Date.now(), {cache: 'no-store'})
         .then(function(r){ return r.ok ? r.text() : ''; })
         .then(function(t){
-          var m = t.match(/<meta name="app-build" content="v16.17-2026-12-14-biomedecine-quantitative"]+)"/);
+          var m = t.match(/<meta name="app-build" content="([^"]+)"/);
           if(m && m[1] !== RUNNING){
             shown = true;
             showBar('<span class="pwa-dot" style="background:var(--ac2)"></span>'+

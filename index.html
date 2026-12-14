@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.12-2026-12-14-fiches-express-genetique">
+<meta name="app-build" content="v16.13-2026-12-14-images-annales">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -220,6 +220,7 @@ nav{display:flex;align-items:center;justify-content:space-between;padding:14px 2
 .qtext{font-size:16px;font-weight:500;line-height:1.7;color:var(--tx);margin-bottom:6px}
 .qsub{font-size:12px;color:var(--tx3);margin-bottom:20px;font-style:italic}
 .qopts{display:flex;flex-direction:column;gap:10px}
+.qimg{display:block;max-width:100%;max-height:340px;margin:10px auto 2px;border-radius:10px;background:#fff;padding:6px;cursor:zoom-in}
 .qopt{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border-radius:13px;border:1px solid var(--bd);background:var(--s2);cursor:pointer;transition:all .15s;font-size:14px;color:var(--tx);line-height:1.5}
 .qopt:hover:not(.locked){border-color:var(--ac);background:rgba(108,99,255,.08)}
 .qopt.sel{border-color:var(--ac);background:rgba(108,99,255,.12)}
@@ -3254,6 +3255,8 @@ function parseQSeries(raw){
           text=text.replace(/\s*\[\s*correct\s*\]\s*/ig,'').trim();
           if(text)opts.push({t:text,ok:ok});
         } else if(!opts.length){
+          var im=l.match(/^(?:img|image)\s*[:：]\s*(\S+)$/i);
+          if(im){stemLines.push('[img:'+im[1]+']');return;}
           stemLines.push(l.replace(/^Q\s*[:.]\s*/i,''));
         }
       });
@@ -3323,7 +3326,7 @@ function renderEvalQ(){
   if(EV.qi>=EV.qs.length){EV.scope==='folder'?renderExamFinal():renderEvalFinal();return;}
   var q=EV.qs[EV.qi],tot=EV.qs.length,done=EV.qi;
   var L=['A','B','C','D','E'];
-  var qHtml=q.stem?esc(q.stem):('Parmi les propositions suivantes concernant <em>'+esc(q.card.question.slice(0,90))+(q.card.question.length>90?'...':'')+'</em>, laquelle (ou lesquelles) est (sont) exacte(s) ?');
+  var qHtml=q.stem?stemHtml(q.stem):('Parmi les propositions suivantes concernant <em>'+esc(q.card.question.slice(0,90))+(q.card.question.length>90?'...':'')+'</em>, laquelle (ou lesquelles) est (sont) exacte(s) ?');
   var optsH=q.opts.map(function(opt,i){
     return '<div class="qopt" id="qo'+i+'" onclick="toggleQ('+i+')">'+
       '<div class="qcheck" id="qc'+i+'"></div>'+
@@ -3430,7 +3433,7 @@ function lkBuildIndex(cards){
   return {df:df,docs:docs,N:cards.length};
 }
 function lkGuess(q,idx){
-  var txt=(q.stem||'')+' '+(q.opts||[]).filter(function(o){return o.ok;}).map(function(o){return o.t;}).join(' ');
+  var txt=stemTxt(q.stem)+' '+(q.opts||[]).filter(function(o){return o.ok;}).map(function(o){return o.t;}).join(' ');
   var qt=Array.from(new Set(lkTok(txt))).filter(function(w){return idx.df[w];});
   if(qt.length<3)return [];
   var idf=function(w){return Math.log(1+idx.N/idx.df[w]);};
@@ -5822,6 +5825,16 @@ function fmt(t){
   if(ul)out.push('</ul>');
   return out.join('');
 }
+// images dans l'énoncé : [img:fig/...] ou [img:https://...] (arbres généalogiques, schémas d'annales)
+function stemHtml(s){
+  var h=esc(s),imgs=[];
+  h=h.replace(/\s*\[img:([^\]\s]+)\]\s*/g,function(m,u){
+    if(!/^(https:\/\/|fig\/)[\w\/.\-%~:]+$/.test(u))return m;
+    imgs.push('<img class="qimg" src="'+u+'" alt="Schéma de la question" loading="lazy" onclick="window.open(this.src,\'_blank\')">');return ' ';
+  });
+  return h.trim()+imgs.join('');
+}
+function stemTxt(s){return String(s||'').replace(/\[img:[^\]]*\]/g,'').trim();}
 function esc(s){return s?String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'):''}
 function toast(msg){var t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(window._tt);window._tt=setTimeout(function(){t.classList.remove('show');},2600);}
 function fmtDate(ts){return ts?new Date(ts).toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'numeric'}):'—';}

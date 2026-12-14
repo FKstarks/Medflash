@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.19-2026-12-14-memoire-pleine">
+<meta name="app-build" content="v16.20-2026-12-14-annales-reimport">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -4002,7 +4002,7 @@ function evalHome(){
   var id=d.id;
   loadAnn('deck',id).then(function(v){
     if(!CUR.deck||CUR.deck.id!==id||EVK!=='ann')return;
-    if(!v||!v.sets){area.innerHTML=head+'<div class="kind-panel"><div class="kp-s">Annales indisponibles pour le moment (hors connexion ?).</div></div>';return;}
+    if(!v||!v.sets){area.innerHTML=head+'<div class="kind-panel"><div class="kp-s">Annales introuvables sur ton compte (ou hors connexion). Réessaie, ou importe à nouveau le fichier.</div><div class="kp-b"><button class="btn btn-primary" onclick="openImportAnn(\'deck\')">Importer les annales</button><button class="btn btn-ghost btn-sm" onclick="evalHome()">Réessayer</button></div></div>';return;}
     area.innerHTML=head+'<div class="kind-panel"><div class="kp-t">Annales du cours</div>'+
       '<div class="kp-s">'+annCount(v)+' questions sur '+v.sets.length+' année'+(v.sets.length>1?'s':'')+'. Les propositions restent dans l\'ordre du sujet.</div>'+
       '<div class="ann-list">'+
@@ -4080,7 +4080,7 @@ function examHome(){
   var fid=f.id;
   loadAnn('folder',fid).then(function(v){
     if(!CUR.folder||CUR.folder.id!==fid||EXK!=='ann')return;
-    if(!v||!v.sets){area.innerHTML=top+'<div class="kind-panel"><div class="kp-s">Annales indisponibles pour le moment (hors connexion ?).</div></div>';return;}
+    if(!v||!v.sets){area.innerHTML=top+'<div class="kind-panel"><div class="kp-s">Annales introuvables sur ton compte (ou hors connexion). Réessaie, ou importe à nouveau le fichier.</div><div class="kp-b"><button class="btn btn-primary" onclick="openImportAnn(\'folder\')">Importer les annales</button><button class="btn btn-ghost btn-sm" onclick="examHome()">Réessayer</button></div></div>'+histH;return;}
     area.innerHTML=top+'<div class="kind-panel"><div class="kp-t">Annales de la matière</div>'+
       '<div class="kp-s">'+v.sets.length+' sujet'+(v.sets.length>1?'s':'')+' · '+annCount(v)+' questions. Choisis une année pour la refaire comme le jour J.</div>'+
       '<div class="ann-list">'+

@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.18-2026-12-14-correctif-connexion">
+<meta name="app-build" content="v16.19-2026-12-14-memoire-pleine">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -3872,7 +3872,14 @@ function toggleArchiveFromModal(){if(!EDIT_FOLDER_ID)return;var f=D.folders.find
 var ANN_CACHE={};
 function annKey(scope,id){return (scope==='folder'?'annf_':'ann_')+id;}
 function annLocalGet(k){try{var s=localStorage.getItem('mf_'+k);return s?JSON.parse(s):null;}catch(e){return null;}}
-function annLocalSet(k,v){try{if(v)localStorage.setItem('mf_'+k,JSON.stringify(v));else localStorage.removeItem('mf_'+k);}catch(e){}}
+function annLocalSet(k,v){try{localStorage.removeItem('mf_'+k);if(v){var j=JSON.stringify(v);if(j.length<150000)localStorage.setItem('mf_'+k,j);}}catch(e){}}
+// Mémoire locale du navigateur pleine (≈ 5 Mo sur iPhone) : on retire les copies locales des annales et caches,
+// qui restent dans le cloud, pour laisser la place à la connexion.
+function lsFree(hard){var n=0;try{Object.keys(localStorage).forEach(function(k){if(/^mf_(annf?_|suivi_cache|rev_q)/.test(k)||k==='mfAnRecent'){localStorage.removeItem(k);n++;}});
+  if(hard){var r=localStorage.getItem('mf3');if(r&&r.length>500000){var p=JSON.parse(r);if(!p._light){var L=JSON.parse(JSON.stringify(p,function(k,v){return (k==='cards'||k==='qSeries')?undefined:v;}));(L.folders||[]).forEach(function(f){(f.decks||[]).forEach(function(d){d._nh=1;});});L._light=1;localStorage.setItem('mf3',JSON.stringify(L));n++;}}}
+}catch(e){}return n;}
+window.lsFree=lsFree;
+(function(){try{var t=0;Object.keys(localStorage).forEach(function(k){t+=(localStorage.getItem(k)||'').length;});if(t>3000000)lsFree(false);}catch(e){}})();
 function loadAnn(scope,id){
   var k=annKey(scope,id);
   if(ANN_CACHE[k])return Promise.resolve(ANN_CACHE[k]);
@@ -6160,7 +6167,19 @@ window.authSubmit = async function(){
     }
   } catch(e){
     console.error(e);
-    authShowError(authErrorMessage(e.code));
+    var quota=e&&(e.code===22||e.name==='QuotaExceededError'||/quota/i.test(String(e.message||'')));
+    if(quota&&window.lsFree){
+      // mémoire locale pleine : on libère les caches puis on réessaie
+      for(var essai=0;essai<2;essai++){
+        window.lsFree(essai===1);
+        try{
+          if(AUTH_MODE === 'signup') await createUserWithEmailAndPassword(auth, email, pass);
+          else await signInWithEmailAndPassword(auth, email, pass);
+          return;
+        }catch(e2){e=e2;console.error(e2);if(!(e2&&(e2.code===22||e2.name==='QuotaExceededError')))break;}
+      }
+    }
+    authShowError(e&&(e.code===22||e.name==='QuotaExceededError')?'Mémoire du navigateur pleine. Va dans Réglages › Safari › Avancé › Données des sites, supprime fkstarks.github.io, puis reconnecte-toi (tes données sont dans le cloud).':authErrorMessage(e.code));
   } finally {
     btn.disabled = false; btn.textContent = original;
   }

@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.20-2026-12-14-annales-reimport">
+<meta name="app-build" content="v16.21-2026-12-15-annales-par-cours-biomed">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -4940,7 +4940,7 @@ function annSync(ah){
   });
   D.folders.forEach(function(f){if(f.archived)return;(f.decks||[]).forEach(function(d){
     var h=d.sid&&ah.c&&ah.c[d.sid];
-    if(h&&d.annH!==h)jobs.push(function(){return suiviCall('takea',{c:d.sid}).then(function(c){return annApply(d,'deck',c.txt,h);});});
+    if(h&&d.annH!==h&&!d.annMaj)jobs.push(function(){return suiviCall('takea',{c:d.sid}).then(function(c){return annApply(d,'deck',c.txt,h);});});
   });});
   var n=0;
   return jobs.reduce(function(pr,j){return pr.then(j).then(function(ok){if(ok)n++;},function(e){console.warn('annales auto',e);});},Promise.resolve())
@@ -5050,12 +5050,35 @@ function fxMaj(){
   if(!D||!D.folders||!D.folders.length||navigator.onLine===false)return Promise.resolve(0);
   FXMAJ_BUSY=true;
   var tot=0;
-  return FXMAJ_URLS.reduce(function(pr,u){return pr.then(function(){return fxMajPack(u).then(function(k){tot+=k||0;});});},Promise.resolve()).then(function(){
+  return FXMAJ_URLS.reduce(function(pr,u){return pr.then(function(){return fxMajPack(u).then(function(k){tot+=k||0;});});},Promise.resolve()).then(function(){return annMaj().catch(function(){});}).then(function(){
     if(tot&&CUR.deck&&document.getElementById('ficheArea')){try{renderFiche();}catch(e){}}
     FXMAJ_BUSY=false;return tot;
   });
 }
 window.fxMaj=fxMaj;
+// Annales par cours (corrigées) poussées depuis un paquet : remplacent celles du cours, une seule fois par version
+var ANNMAJ_URLS=['maj/ann-bq-2026-12-15.json'];
+function annMajPack(url){
+  return fetch(url+'?_v='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(P){
+    var fre=new RegExp(P.folder),used={},n=0,jobs=[];
+    Object.keys(P.items).forEach(function(key){
+      var it=P.items[key],deck=fxMajFind('annmaj_'+key,it,fre);
+      if(!deck||used[deck.id])return;used[deck.id]=1;
+      if(deck.annMaj===P.ver)return;
+      jobs.push(function(){
+        var sv=QIMP;QIMP={rej:0,noOk:0};var sets=annMerge(parseAnnSets(it.txt));QIMP=sv;
+        if(!sets.length)return;
+        var v={sets:sets,updatedAt:Date.now()},k=annKey('deck',deck.id);
+        ANN_CACHE[k]=v;annLocalSet(k,v);
+        return window.annStore.set(k,v).then(function(){deck.nAnn=annCount(v);deck.annY=sets.map(function(x){return x.y;});deck.annMaj=P.ver;n++;});
+      });
+    });
+    return jobs.reduce(function(pr,j){return pr.then(j).catch(function(e){console.warn('annMaj',e);});},Promise.resolve()).then(function(){
+      if(n){dbSave();toast('Annales ajoutées dans '+n+' cours ('+P.label+')');}return n;});
+  }).catch(function(e){console.warn('annMaj',url,e);return 0;});
+}
+function annMaj(){return ANNMAJ_URLS.reduce(function(pr,u){return pr.then(function(){return annMajPack(u);});},Promise.resolve());}
+window.annMaj=annMaj;
 // ════════════════════════════════════════
 // RÉCUPÉRATION DES COURS DISPARUS (bug de synchro d'octobre 2026)
 // Les cours préparés la nuit restent dans le Drive ; on les ré-importe via le Suivi (action « take »).

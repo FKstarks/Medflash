@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.21-2026-12-15-annales-par-cours-biomed">
+<meta name="app-build" content="v16.22-2026-12-16-book-anatomie">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -5050,7 +5050,7 @@ function fxMaj(){
   if(!D||!D.folders||!D.folders.length||navigator.onLine===false)return Promise.resolve(0);
   FXMAJ_BUSY=true;
   var tot=0;
-  return FXMAJ_URLS.reduce(function(pr,u){return pr.then(function(){return fxMajPack(u).then(function(k){tot+=k||0;});});},Promise.resolve()).then(function(){return annMaj().catch(function(){});}).then(function(){
+  return FXMAJ_URLS.reduce(function(pr,u){return pr.then(function(){return fxMajPack(u).then(function(k){tot+=k||0;});});},Promise.resolve()).then(function(){return annMaj().catch(function(){});}).then(function(){try{return bookAnatMaj();}catch(e){console.warn('bookAnat',e);}}).then(function(){
     if(tot&&CUR.deck&&document.getElementById('ficheArea')){try{renderFiche();}catch(e){}}
     FXMAJ_BUSY=false;return tot;
   });
@@ -5079,6 +5079,23 @@ function annMajPack(url){
 }
 function annMaj(){return ANNMAJ_URLS.reduce(function(pr,u){return pr.then(function(){return annMajPack(u);});},Promise.resolve());}
 window.annMaj=annMaj;
+// Book de schémas d'anatomie (fond + schéma complet) ajouté comme cours dans le dossier Anatomie
+function bookAnatMaj(){
+  var F=(D.folders||[]).find(function(f){return /anatom/.test(noAcc(f.name||'').toLowerCase());});
+  var made=0;
+  if(!F){F={id:uid(),name:'Anatomie',emoji:'🦴',color:'#b4540e',examDate:null,examHistory:[],decks:[]};D.folders.push(F);}
+  if(!F.decks)F.decks=[];
+  [['book-mi','Book de schémas · Membre inférieur',22],['book-ms','Book de schémas · Membre supérieur',8]].forEach(function(b){
+    if(F.decks.some(function(d){return d.sid===b[0];}))return;
+    var start=today(),js=[0,1,3,7,12,19];
+    F.decks.push({id:uid(),name:b[1],cards:[],sessions:[],createdAt:Date.now(),relearn:false,sid:b[0],auto:true,
+      anat:{g:b[0],n:b[2]},jSchedule:js,plan:js.map(function(o){return mkEntry(o,addDays(start,o),'normal');}),autoPlan:false});
+    made++;
+  });
+  if(made){dbSave();toast('Anatomie : book de schémas ajouté ('+made+' cours)');try{renderHome();}catch(e){}}
+  return Promise.resolve(made);
+}
+window.bookAnatMaj=bookAnatMaj;
 // ════════════════════════════════════════
 // RÉCUPÉRATION DES COURS DISPARUS (bug de synchro d'octobre 2026)
 // Les cours préparés la nuit restent dans le Drive ; on les ré-importe via le Suivi (action « take »).

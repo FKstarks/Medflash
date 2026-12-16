@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.22-2026-12-16-book-anatomie">
+<meta name="app-build" content="v16.23-2026-12-16-book-anat-calques">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -6960,7 +6960,7 @@ if(typeof module!=='undefined')module.exports={AN_COL:AN_COL};
 // la partie Flashcards reste le moteur habituel de MedFlash, la partie Schémas est ici.
 // ═══════════════════════════════════════════════════════════════
 var AN={data:{},si:0,vis:{},op:{},bones:true,lbl:true,mode:{study:'s',learn:'s',eval:'s'},run:null,pix:{}};
-var AN_SW={gaine:'#8e3fb0',fond:'#2b2b30',muscle:'#b4540e',lig:'#23883a',artere:'#d62828',veine:'#1f63d6',nerf:'#e0ac00',graisse:'#f2d21b'};
+var AN_SW={leg:'#5856d6',orig:'#8e8e93',gaine:'#8e3fb0',fond:'#2b2b30',muscle:'#b4540e',lig:'#23883a',artere:'#d62828',veine:'#1f63d6',nerf:'#e0ac00',graisse:'#f2d21b'};
 var AN_GROUPS=[ // pour « Je dessine »
   {k:'all',nm:'Tout le schéma',d:'Sur le fond seul, tu replaces tout'},
   {k:'muscle',nm:'Muscles',ty:['muscle']},
@@ -6995,7 +6995,7 @@ function anRefresh(d,old){
 function anS(){return anList()[AN.si]||anList()[0];}
 function anLayersOf(S,tys){return S.layers.filter(function(L){return tys.indexOf(L.ty)>=0;}).map(function(L){return L.id;});}
 function anGroupsOf(S){return AN_GROUPS.filter(function(g){return !g.ty||anLayersOf(S,g.ty).length;});}
-function anResetView(){var S=anS();AN.vis={};AN.op={};if(S)S.layers.forEach(function(L){AN.vis[L.id]=true;AN.op[L.id]=1;});}
+function anResetView(){var S=anS();AN.vis={};AN.op={};if(S)S.layers.forEach(function(L){AN.vis[L.id]=L.ty!=='orig';AN.op[L.id]=1;});}
 
 // ── accroche sur les onglets ──
 (function(){
@@ -7094,6 +7094,7 @@ function anToggleBones(){AN.bones=!AN.bones;anStudyDraw();}
 function anPreset(k){
   var S=anS();anResetView();
   var keep={all:null,fond:['fond'],mus:['fond','muscle','lig'],vx:['fond','muscle','artere','veine'],nerf:['fond','muscle','nerf']}[k];
+  if(!keep)S.layers.forEach(function(L){AN.vis[L.id]=L.ty!=='orig';});
   if(keep)S.layers.forEach(function(L){AN.vis[L.id]=keep.indexOf(L.ty)>=0;});
   if(k==='vx'||k==='nerf')S.layers.forEach(function(L){if(L.ty==='muscle')AN.op[L.id]=.35;});
   anLayerRows();anStudyDraw();
@@ -7221,9 +7222,10 @@ function anDrawChoose(area,o){
 }
 function anDrawStart(g){anDraw(AN._drawArea,Object.assign({},AN._drawOpts,{g:g}));}
 function anDrawHide(S,g){
-  if(g==='lbl')return [];
+  var ex=anLayersOf(S,['orig','leg']); // book : original et légendes toujours cachés pendant le dessin
+  if(g==='lbl')return ex;
   if(g==='all')return S.layers.filter(function(L){return L.ty!=='fond';}).map(function(L){return L.id;});
-  var G=AN_GROUPS.find(function(x){return x.k===g;});return anLayersOf(S,G.ty);
+  var G=AN_GROUPS.find(function(x){return x.k===g;});return anLayersOf(S,G.ty).concat(ex);
 }
 var AN_PEN={col:'#d62828',w:7,a:1}; // réglages du crayon gardés d'un exercice à l'autre
 var AN_QUICK=[['#1d1d1f','Noir'],['#b4540e','Muscle'],['#d62828','Artère'],['#1f63d6','Veine'],['#e0ac00','Nerf'],['#23883a','Ligament'],['#8e3fb0','Gaine']];

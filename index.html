@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.25-2026-12-22-parasito-annales-qroc">
+<meta name="app-build" content="v16.26-2026-12-22-parasito-fiches-express">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -5092,7 +5092,7 @@ function autoTakeQ(it){
 // Ajoute aux fiches express d'Informatique médicale les notions des nouveaux sujets.
 // Une seule fois par cours : repère dans la fiche + deck.fxMaj ; rien n'est retiré de la fiche existante.
 // ════════════════════════════════════════
-var FXMAJ_URLS=[],FXMAJ_BUSY=false,done=0;
+var FXMAJ_URLS=['maj/fx-para-2026-12-22.json'],FXMAJ_BUSY=false,done=0;
 function fxMajFind(sid,it,fre){
   var deck=null;
   D.folders.forEach(function(f){(f.decks||[]).forEach(function(d){if(d.sid===sid)deck=d;});});
@@ -5119,6 +5119,12 @@ function fxMajApply(h,it,mark){
   if(i<0)return h+it.add;
   return h.slice(0,i)+it.add+'\n'+h.slice(i);
 }
+function fxEnvSibling(deck){
+  var F=null;(D.folders||[]).forEach(function(f){if((f.decks||[]).indexOf(deck)>=0)F=f;});
+  var sib=F?(F.decks||[]).filter(function(d){return d!==deck&&d.hasFicheX;}):[];
+  if(!sib.length)return Promise.resolve(null);
+  return window.ficheStore.get('x_'+sib[0].id).then(function(f){return f&&f.html&&/<body[^>]*>[\s\S]*<\/body>/i.test(f.html)?String(f.html).replace(/(<body[^>]*>)[\s\S]*(<\/body>)/i,'$1$2'):null;},function(){return null;});
+}
 function fxMajPack(url){
   var n=0;
   return fetch(url+'?_v='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(P){
@@ -5139,13 +5145,17 @@ function fxMajPack(url){
           if(h!==null)return h;
           // pas de fiche express exploitable : on prend le style de la fiche de révision du cours
           return window.ficheStore.get(deck.id).then(function(g){
-            var env=g&&g.html&&/<body[^>]*>[\s\S]*<\/body>/i.test(g.html)?g.html:'<!DOCTYPE html><html><head><meta charset="utf-8"></head><body></body></html>';
-            return fxMajApply(env,it,P.mark);
+            if(g&&g.html&&/<body[^>]*>[\s\S]*<\/body>/i.test(g.html))return fxMajApply(g.html,it,P.mark);
+            // cours neuf sans fiche : on emprunte l'enveloppe (styles) de la fiche express d'un autre cours de la matière
+            return fxEnvSibling(deck).then(function(env){return fxMajApply(env||'<!DOCTYPE html><html><head><meta charset="utf-8"></head><body></body></html>',it,P.mark);});
           });
         }).then(function(h){
           if(typeof h!=='string')return;
           var o={html:h,rapport:''};
-          return window.ficheStore.set(kx,o).then(function(){FICHE_CACHE[kx]=o;deck.hasFicheX=true;stamp(deck);n++;});
+          return window.ficheStore.set(kx,o).then(function(){FICHE_CACHE[kx]=o;deck.hasFicheX=true;stamp(deck);n++;
+            // cours neuf : la même fiche sert aussi de fiche de révision tant qu'il n'en a pas
+            if(it.ficheCorps&&!deck.hasFiche){var o2={html:h,rapport:''};return window.ficheStore.set(deck.id,o2).then(function(){FICHE_CACHE[deck.id]=o2;deck.hasFiche=true;});}
+          });
         });
       }).catch(function(e){console.warn('maj fiche express',e);});
     },Promise.resolve()).then(function(){

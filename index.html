@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.24-2026-12-22-annales-cours-corrigees">
+<meta name="app-build" content="v16.25-2026-12-22-parasito-annales-qroc">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -228,6 +228,12 @@ nav{display:flex;align-items:center;justify-content:space-between;padding:14px 2
 .qopt.q-ko{border-color:var(--rd)!important;background:rgba(239,68,68,.1)!important;color:var(--rd)}
 .qopt.q-miss{border-color:var(--ye)!important;background:rgba(245,158,11,.08)!important}
 .qopt.locked{cursor:default}
+.qroc-in{width:100%;box-sizing:border-box;margin-top:10px;padding:12px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--s2);color:var(--tx);font:inherit;font-size:15px;line-height:1.5;resize:vertical}
+.qroc-h{margin:14px 0 6px;font-size:12px;font-weight:700;color:var(--tx2);text-transform:uppercase;letter-spacing:.04em}
+.qroc-el{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin-bottom:6px;border-radius:11px;border:1px solid var(--bd);background:var(--s2);font-size:14px;line-height:1.45;cursor:pointer}
+.qroc-el.on{border-color:var(--gr);background:rgba(34,197,94,.09)}
+.qroc-el input{margin-top:3px;width:18px;height:18px;flex:none}
+.qroc-n{font-size:12px;color:var(--tx3);margin:2px 0 8px}
 .qcorr{margin:-4px 0 2px 28px;padding:9px 13px;border-left:3px solid var(--gr);border-radius:0 10px 10px 0;background:rgba(34,197,94,.09);font-size:13px;line-height:1.5;color:var(--tx)}
 .qletter{font-weight:700;font-size:13px;min-width:22px;color:var(--tx3)}
 .qcheck{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--bd);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:11px;transition:all .15s}
@@ -3151,6 +3157,7 @@ function evProgSave(){
       refs:EV.qs.map(function(q){return q.refs||null;}),
       opts:EV.qs.map(function(q){return q.opts;}),
       srcs:EV.qs.map(function(q){return q.src||'';}),kind:EV.kind||'series',
+      qrocs:EV.qs.map(function(q){return q.qroc||null;}),
       qi:EV.qi,results:EV.results
     });
   } else if(EV.scope==='folder'){
@@ -3164,6 +3171,7 @@ function evProgSave(){
       opts:EV.qs.map(function(q){return q.opts;}),
       srcs:EV.qs.map(function(q){return q.src||'';}),
       deckIds:EV.qs.map(function(q){return q.deckId||null;}),
+      qrocs:EV.qs.map(function(q){return q.qroc||null;}),
       qi:EV.qi,results:EV.results
     });
   }
@@ -3195,7 +3203,7 @@ function resumeEval(){
       if(!c){qs=null;break;}
       qs.push({card:c,opts:p.opts[i]});
     }else{
-      qs.push({stem:(p.stems&&p.stems[i])||'',opts:p.opts[i],explanation:(p.explanations&&p.explanations[i])||null,refs:(p.refs&&p.refs[i])||null,src:(p.srcs&&p.srcs[i])||''});
+      qs.push({stem:(p.stems&&p.stems[i])||'',opts:p.opts[i],explanation:(p.explanations&&p.explanations[i])||null,refs:(p.refs&&p.refs[i])||null,src:(p.srcs&&p.srcs[i])||'',qroc:(p.qrocs&&p.qrocs[i])||null});
     }
   }
   if(!qs){toast('Le cours a changé depuis ton dernier passage — nouveau QCM');evalHome();return;}
@@ -3214,7 +3222,7 @@ function startEval(){
     // On mélange l'ordre des questions ET l'ordre des propositions à chaque tentative,
     // pour éviter d'apprendre "la 2e réponse" par cœur au lieu du fond.
     EV.qs=shuffle(series[idx].slice()).map(function(q){
-      return{stem:q.q,explanation:q.explanation||null,refs:q.refs||null,opts:shuffle(q.opts.map(function(o){return o.x?{t:o.t,ok:o.ok,x:o.x}:{t:o.t,ok:o.ok};}))};
+      return{stem:q.q,explanation:q.explanation||null,refs:q.refs||null,qroc:q.qroc||null,opts:shuffle(q.opts.map(function(o){return o.x?{t:o.t,ok:o.ok,x:o.x}:{t:o.t,ok:o.ok};}))};
     });
     EV.qi=0;EV.results=[];ST.results={};
     renderEvalQ();
@@ -3238,13 +3246,25 @@ function parseQSeries(raw){
     return qBlocks.map(function(qb){
       var lines=qb.split('\n').map(function(l){return l.trim();}).filter(Boolean);
       var optRe=/^([A-E])[\.\)]\s*(.+)$/i;
-      var stemLines=[],opts=[],refs=[];
+      var stemLines=[],opts=[],refs=[],qr=null,expl='';
       lines.forEach(function(l){
+        // QROC : « = élément attendu || mots-clés » ; « Attendu : n » ; « Commentaire : … »
+        var em=l.match(/^=\s*(.+)$/);
+        if(em&&!opts.length){qr=qr||{els:[],need:0,com:''};var pp=em[1].split('||');qr.els.push({t:pp[0].trim(),kw:pp[1]?pp[1].trim():''});return;}
+        if(qr){
+          var nm=l.match(/^attendus?\s*[:：]\s*(\d+)/i);if(nm){qr.need=parseInt(nm[1],10);return;}
+          var cmm=l.match(/^(?:commentaire|r[ée]ponse mod[èe]le|remarque)\s*[:：]\s*(.+)$/i);if(cmm){qr.com+=(qr.com?' ':'')+cmm[1].trim();return;}
+          var cm0=l.match(/^cartes?\s*[:：]\s*(.+)$/i);
+          if(cm0){refs=refs.concat(cm0[1].split('|').map(function(x){return x.replace(/\*\*/g,'').trim();}).filter(Boolean));return;}
+          qr.com+=(qr.com?' ':'')+l;return;
+        }
         var m=l.match(optRe);
         if(!m&&opts.length){
           // « Correction : … » sous une proposition fausse = la version exacte, affichée à la correction
           var xm=l.match(/^(?:→|->|=>|>)?\s*(?:correction|corrig[ée])\s*[:：]\s*(.+)$/i);
           if(xm){var lo=opts[opts.length-1];if(lo&&!lo.ok)lo.x=xm[1].trim();return;}
+          var cxm=l.match(/^(?:commentaire|remarque)\s*[:：]\s*(.+)$/i);
+          if(cxm){expl=(expl?expl+' ':'')+cxm[1].trim();return;}
           var cm=l.match(/^cartes?\s*[:：]\s*(.+)$/i);
           if(cm)refs=refs.concat(cm[1].split('|').map(function(x){return x.replace(/\*\*/g,'').trim();}).filter(Boolean));
           return;
@@ -3260,8 +3280,9 @@ function parseQSeries(raw){
           stemLines.push(l.replace(/^Q\s*[:.]\s*/i,''));
         }
       });
-      return{q:stemLines.join(' ').trim(),opts:opts,refs:refs.length?refs:undefined};
-    }).filter(function(q){var ok=q.q&&q.opts.length>=2;if(!ok)QIMP.rej++;else if(!q.opts.some(function(o){return o.ok;}))QIMP.noOk++;return ok;});
+      if(qr&&qr.els.length){if(!qr.need||qr.need>qr.els.length)qr.need=qr.els.length;return{q:stemLines.join(' ').trim(),opts:[],qroc:qr,refs:refs.length?refs:undefined};}
+      var o={q:stemLines.join(' ').trim(),opts:opts,refs:refs.length?refs:undefined};if(expl)o.explanation=expl;return o;
+    }).filter(function(q){if(q.qroc)return !!q.q;var ok=q.q&&q.opts.length>=2;if(!ok)QIMP.rej++;else if(!q.opts.some(function(o){return o.ok;}))QIMP.noOk++;return ok;});
   }).filter(function(s){return s.length;});
 }
 
@@ -3325,6 +3346,7 @@ function genOpts(card,all){
 function renderEvalQ(){
   if(EV.qi>=EV.qs.length){EV.scope==='folder'?renderExamFinal():renderEvalFinal();return;}
   var q=EV.qs[EV.qi],tot=EV.qs.length,done=EV.qi;
+  if(q.qroc){renderQroc(q,tot,done);return;}
   var L=['A','B','C','D','E'];
   var qHtml=q.stem?stemHtml(q.stem):('Parmi les propositions suivantes concernant <em>'+esc(q.card.question.slice(0,90))+(q.card.question.length>90?'...':'')+'</em>, laquelle (ou lesquelles) est (sont) exacte(s) ?');
   var optsH=q.opts.map(function(opt,i){
@@ -3381,15 +3403,101 @@ function submitQ(){
   var _err=0;for(var _i=0;_i<q.opts.length;_i++){if(sSet.has(_i)!==oSet.has(_i))_err++;}
   var _pts=_err===0?1:_err===1?0.5:_err===2?0.2:0;
   var okL=okIdxs.map(function(i){return L[i];}).join(', ');
-  var refText=q.explanation?esc(q.explanation):(q.card?esc(q.card.answer.replace(/\*\*/g,'').slice(0,150)):'');
+  var refText=q.explanation?'':(q.card?esc(q.card.answer.replace(/\*\*/g,'').slice(0,150)):'');
+  if(q.explanation)document.getElementById('qfb').insertAdjacentHTML('afterend','<div class="qcorr" style="margin:10px 0 0"><b>À retenir :</b> '+fmt(q.explanation)+'</div>');
   var fb=document.getElementById('qfb');
   fb.className='qfb show '+(correct?'ok':'ko');
   fb.innerHTML=correct?'<strong>✓ Correct !</strong> Bonne(s) : '+okL:'<strong>✗ '+(String(_pts).replace('.',','))+' pt</strong> ('+_err+' erreur'+(_err>1?'s':'')+') · Bonne(s) : <strong>'+okL+'</strong>'+(refText?'<br><small style="color:var(--tx3)">Réf : '+refText+'</small>':'');
   EV.results.push({ok:correct,pts:_pts,deckId:q.deckId||null});
+  piegeNote(q,_pts);
   if(EV.scope==='deck'&&q.card){ST.results[q.card.id]=correct;bumpCard(q.card.id,correct);}
   document.getElementById('qsub').innerHTML='<button class="btn btn-primary" onclick="nextQ()">'+(EV.qi<EV.qs.length-1?'Suivant →':'Voir les résultats')+'</button>';
   evProgSave();
 }
+// ── QROC : réponse rédigée, correction par barème (éléments attendus pré-cochés, ajustables) ──
+function qrocHit(el,user){
+  var u=' '+normTxt(user)+' ';
+  if(el.kw){
+    // « a/b ; c » : chaque groupe séparé par ; doit être présent, une des variantes / suffit
+    return el.kw.split(';').map(function(g){return g.trim();}).filter(Boolean).every(function(g){
+      return g.split('/').some(function(v){v=normTxt(v);return v&&(u.indexOf(v)>=0||(v.indexOf(' ')<0&&v.length>4&&hasKw(kws(user),v)));});
+    });
+  }
+  return elementMatched(el.t,kws(user));
+}
+function qrocPts(q,chk){var n=chk.filter(Boolean).length;return Math.min(1,n/(q.qroc.need||q.qroc.els.length));}
+function renderQroc(q,tot,done){
+  var R=q.qroc;
+  document.getElementById(EV.target).innerHTML=
+    '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px">'+
+    '<span style="font-size:13px;color:var(--tx2)">Question '+(done+1)+' / '+tot+'</span>'+
+    '<span style="font-size:13px;color:var(--tx2)">Score : '+String(Math.round(evSum(EV.results)*10)/10).replace('.',',')+' / '+EV.results.length+'</span></div>'+
+    progBar(done,tot,'var(--ac),var(--ac2)')+
+    '<div class="qcard">'+(q.src?'<div class="q-src">'+esc(q.src)+'</div>':'')+
+    '<div class="qtext">Q.'+(done+1)+' : '+stemHtml(q.stem)+'</div>'+
+    '<div class="qsub">QROC · réponds en quelques mots ou 2-3 lignes'+(R.need<R.els.length?' · '+R.need+' élément'+(R.need>1?'s':'')+' attendu'+(R.need>1?'s':''):'')+'</div>'+
+    '<textarea id="qrocIn" class="qroc-in" rows="4" placeholder="Ta réponse…"></textarea>'+
+    '<div class="qfb" id="qfb"></div><div id="qrocEls"></div>'+
+    '<div style="margin-top:14px" id="qsub"><button class="btn btn-primary" onclick="submitQroc()">Corriger</button></div></div>';
+  EV.sub=false;EV.qchk=null;
+  var ta=document.getElementById('qrocIn');if(ta)setTimeout(function(){try{ta.focus();}catch(e){}},50);
+}
+function submitQroc(){
+  if(EV.sub)return;
+  var q=EV.qs[EV.qi],ta=document.getElementById('qrocIn'),u=ta?ta.value:'';
+  if(!u.trim()&&!confirm('Tu n\'as rien écrit. Voir la correction quand même ?'))return;
+  EV.sub=true;if(ta)ta.readOnly=true;
+  EV.qchk=q.qroc.els.map(function(el){return !!u.trim()&&qrocHit(el,u);});
+  qrocShow();
+  document.getElementById('qsub').innerHTML='<button class="btn btn-primary" onclick="qrocNext()">'+(EV.qi<EV.qs.length-1?'Valider ma note · Suivant →':'Valider ma note · Résultats')+'</button>';
+}
+function qrocShow(){
+  var q=EV.qs[EV.qi],R=q.qroc,pts=qrocPts(q,EV.qchk);
+  document.getElementById('qrocEls').innerHTML='<div class="qroc-h">Barème · coche ce que ta réponse contient vraiment</div>'+
+    R.els.map(function(el,i){return '<label class="qroc-el'+(EV.qchk[i]?' on':'')+'"><input type="checkbox"'+(EV.qchk[i]?' checked':'')+' onchange="qrocTog('+i+',this.checked)"><span>'+fmt(el.t)+'</span></label>';}).join('')+
+    (R.need<R.els.length?'<div class="qroc-n">'+R.need+' élément'+(R.need>1?'s':'')+' suffisent pour avoir tous les points.</div>':'')+
+    (R.com?'<div class="qcorr"><b>Correction :</b> '+fmt(R.com)+'</div>':'');
+  var fb=document.getElementById('qfb'),ok=pts>=1;
+  fb.className='qfb show '+(ok?'ok':(pts>0?'':'ko'));
+  fb.innerHTML='<strong>'+(ok?'✓ ':'')+String(Math.round(pts*100)/100).replace('.',',')+' / 1 pt</strong> · '+EV.qchk.filter(Boolean).length+' élément(s) sur '+R.need+' attendu(s). Les éléments repérés dans ta réponse sont pré-cochés : corrige si besoin.';
+}
+function qrocTog(i,v){if(!EV.qchk)return;EV.qchk[i]=v;qrocShow();}
+function qrocNext(){
+  var q=EV.qs[EV.qi],pts=qrocPts(q,EV.qchk||[]);
+  EV.results.push({ok:pts>=1,pts:pts,deckId:q.deckId||null,qroc:true});
+  piegeNote(q,pts);
+  nextQ();
+}
+// ── Mes pièges : chaque question ratée (QCM ou QROC) est gardée dans la matière, pour la revoir avant l'examen ──
+function piegeFolder(){
+  if(EV.scope==='folder'&&CUR.folder)return CUR.folder;
+  var f=null;if(CUR.deck)(D.folders||[]).forEach(function(x){if((x.decks||[]).indexOf(CUR.deck)>=0)f=x;});
+  return f||CUR.folder||null;
+}
+function piegeKey(q){return normTxt(q.stem||(q.card&&q.card.question)||'').slice(0,160);}
+function piegeNote(q,pts){
+  try{
+    if(!q||q.card)return;
+    var f=piegeFolder();if(!f)return;
+    var L=f.pieges||(f.pieges=[]),k=piegeKey(q),i=L.findIndex(function(p){return p.k===k;});
+    if(pts>=1){if(i>=0&&EV.kind==='pieges'){L.splice(i,1);dbSave();}return;}
+    var it={k:k,q:q.stem,src:q.src||'',deckId:q.deckId||(EV.scope==='deck'&&CUR.deck?CUR.deck.id:null),at:Date.now(),
+      opts:(q.opts||[]).map(function(o){return o.x?{t:o.t,ok:o.ok,x:o.x}:{t:o.t,ok:o.ok};}),qroc:q.qroc||null,explanation:q.explanation||null};
+    if(i>=0){it.n=(L[i].n||1)+1;L.splice(i,1);}else it.n=1;
+    L.unshift(it);if(L.length>150)L.length=150;
+    dbSave();
+  }catch(e){console.warn('pièges',e);}
+}
+function startPieges(){
+  var f=CUR.folder;if(!f||!(f.pieges||[]).length){toast('Aucun piège pour l\'instant');return;}
+  EV.scope='folder';EV.target='examArea';EV.kind='pieges';EV.annY='Mes pièges';
+  EV.qs=shuffle(f.pieges.slice(0,40)).map(function(p){return{stem:p.q,src:p.src,deckId:p.deckId,qroc:p.qroc||null,explanation:p.explanation||null,
+    opts:p.qroc?[]:p.opts.map(function(o){return o.x?{t:o.t,ok:o.ok,x:o.x}:{t:o.t,ok:o.ok};})};});
+  EV.qi=0;EV.results=[];
+  renderEvalQ();
+}
+function note20(r,tot){return Math.round(evSum(r)/Math.max(1,tot)*40)/2;}
+function note20Txt(n){return String(n).replace('.',',')+'<small style="font-size:.5em;opacity:.7"> /20</small>';}
 function evPts(r){return r?(typeof r.pts==='number'?r.pts:(r.ok?1:0)):0;}
 function evSum(a){return a.reduce(function(x,r){return x+evPts(r);},0);}
 function nextQ(){EV.qi++;evProgSave();renderEvalQ();}
@@ -3530,7 +3638,7 @@ function renderEvalFinal(){
     '<div class="stat-row">'+
     '<div class="stat-box"><div class="stat-n gr">'+yes+'</div><div class="stat-l">Correctes</div></div>'+
     '<div class="stat-box"><div class="stat-n rd">'+(tot-yes)+'</div><div class="stat-l">Incorrectes</div></div>'+
-    '<div class="stat-box"><div class="stat-n">'+pct+'%</div><div class="stat-l">Score</div></div>'+
+    '<div class="stat-box"><div class="stat-n">'+note20Txt(note20(EV.results,tot))+'</div><div class="stat-l">Note</div></div>'+
     '</div>'+verdictBox(pct,CUR.deck)+remedBoxHtml(R)+
     '<div class="r-btns">'+
     (EV.kind==='ann'?'<button class="btn btn-ghost" onclick="evalHome()">Retour aux annales</button>':'<button class="btn btn-ghost" onclick="startEval()">Nouvelle série</button>')+
@@ -3958,7 +4066,7 @@ function annToQs(v,yi){
   if(yi>=0)sets=sets[yi]?[sets[yi]]:[];
   var qs=[];
   sets.forEach(function(s){s.qs.forEach(function(q){
-    qs.push({stem:q.q,explanation:q.explanation||null,refs:q.refs||null,src:s.y,
+    qs.push({stem:q.q,explanation:q.explanation||null,refs:q.refs||null,src:s.y,qroc:q.qroc||null,
       opts:q.opts.map(function(o){return o.x?{t:o.t,ok:o.ok,x:o.x}:{t:o.t,ok:o.ok};})});
   });});
   return qs;
@@ -4044,13 +4152,14 @@ function examHome(){
   var dj=f.examDate?diffDays(today(),f.examDate):null;
   var top='<div class="exam-head"><div class="eh-t">Mode Examen · '+esc(f.name)+'</div>'+
     '<div class="eh-s">Toute la matière d\'un coup'+(dj!==null&&dj>0?' · J-'+dj+' avant l\'examen':'')+'</div></div>'+
-    kindSeg(EXK,['series','Séries'],['ann','Annales'],'setExamKind');
+    kindSeg(EXK,['series','Séries'],['ann','Annales'],'setExamKind')+
+    ((f.pieges||[]).length?'<div class="kind-panel pieges-p"><div class="kp-t">Mes pièges · '+f.pieges.length+' question'+(f.pieges.length>1?'s':'')+'</div><div class="kp-s">Les questions ratées (QCM et QROC), dans tous les cours de la matière. Une question réussie ici sort de la liste.</div><div class="kp-b"><button class="btn btn-primary" onclick="startPieges()">Revoir mes pièges</button></div></div>':'');
   var hist=(f.examHistory||[]).slice().reverse().slice(0,6);
   var histH=hist.length?'<div class="kind-panel"><div class="kp-t" style="font-size:16px">Historique</div>'+
     hist.map(function(h){
       var col=h.score>=70?'var(--gr)':h.score>=45?'var(--ye)':'var(--rd)';
       return '<div class="plan-row"><div class="plan-d">'+prettyD(h.date)+' · '+(h.kind==='ann'?'Annales'+(h.y?' '+esc(h.y):''):'Séries')+' · '+h.total+' questions</div>'+
-        '<div class="plan-sc" style="color:'+col+'">'+h.score+'%</div></div>';
+        '<div class="plan-sc" style="color:'+col+'">'+(typeof h.note==='number'?String(h.note).replace('.',',')+'/20':h.score+'%')+'</div></div>';
     }).join('')+'</div>':'';
   if(EXK!=='ann'){
     var by=examSeriesPool();
@@ -4098,7 +4207,7 @@ function startExam(n){
     var added=false;
     by.forEach(function(b){
       if(picked.length>=n)return;
-      if(b.qs&&round<b.qs.length){var q=b.qs[round];picked.push({stem:q.q,explanation:q.explanation||null,refs:q.refs||null,src:b.deck.name,deckId:b.deck.id,
+      if(b.qs&&round<b.qs.length){var q=b.qs[round];picked.push({stem:q.q,explanation:q.explanation||null,refs:q.refs||null,src:b.deck.name,deckId:b.deck.id,qroc:q.qroc||null,
         opts:shuffle(q.opts.map(function(o){return o.x?{t:o.t,ok:o.ok,x:o.x}:{t:o.t,ok:o.ok};}))});added=true;}
       else if(b.cards&&round<b.cards.length){var c=b.cards[round];picked.push({card:c,opts:genOpts(c,b.cards),src:b.deck.name,deckId:b.deck.id});added=true;}
     });
@@ -4132,7 +4241,7 @@ function resumeExam(){
       if(!c){qs=null;break;}
       qs.push({card:c,opts:p.opts[i],src:(p.srcs||[])[i]||'',deckId:(p.deckIds||[])[i]||null});
     } else {
-      qs.push({stem:(p.stems&&p.stems[i])||'',opts:p.opts[i],explanation:(p.explanations&&p.explanations[i])||null,refs:(p.refs&&p.refs[i])||null,src:(p.srcs||[])[i]||'',deckId:(p.deckIds||[])[i]||null});
+      qs.push({stem:(p.stems&&p.stems[i])||'',opts:p.opts[i],explanation:(p.explanations&&p.explanations[i])||null,refs:(p.refs&&p.refs[i])||null,src:(p.srcs||[])[i]||'',deckId:(p.deckIds||[])[i]||null,qroc:(p.qrocs&&p.qrocs[i])||null});
     }
   }
   if(!qs||!qs.length){toast('La matière a changé depuis ton dernier passage — nouvel examen');examHome();return;}
@@ -4160,7 +4269,7 @@ function renderExamFinal(){
   var weak=isAnn?[]:order.filter(function(k){return per[k].ok/per[k].tot<0.5;}).map(function(k){return per[k].name;});
   if(CUR.folder){
     if(!CUR.folder.examHistory)CUR.folder.examHistory=[];
-    CUR.folder.examHistory.push({date:today(),score:pct,total:tot,kind:EV.kind||'series',y:EV.annY||null});
+    if(EV.kind!=='pieges')CUR.folder.examHistory.push({date:today(),score:pct,note:note20(EV.results,tot),total:tot,kind:EV.kind||'series',y:EV.annY||null});
     dbSave();
   }
   document.getElementById('examArea').innerHTML=
@@ -4170,9 +4279,10 @@ function renderExamFinal(){
     '<div class="stat-row">'+
     '<div class="stat-box"><div class="stat-n gr">'+yes+'</div><div class="stat-l">Correctes</div></div>'+
     '<div class="stat-box"><div class="stat-n rd">'+(tot-yes)+'</div><div class="stat-l">Incorrectes</div></div>'+
-    '<div class="stat-box"><div class="stat-n">'+pct+'%</div><div class="stat-l">Score</div></div>'+
+    '<div class="stat-box"><div class="stat-n">'+note20Txt(note20(EV.results,tot))+'</div><div class="stat-l">Note</div></div>'+
     '</div>'+
-    (isAnn?'':(weak.length?'<div class="verdict v-bad"><b>Cours à reprendre en priorité</b>'+esc(weak.join(' · '))+'</div>':
+    (EV.kind==='pieges'?'<div class="verdict v-ok"><b>Mes pièges</b>Les questions réussies sortent de la liste ; il en reste '+((CUR.folder&&CUR.folder.pieges||[]).length)+'.</div>':'')+
+    (isAnn||EV.kind==='pieges'?'':(weak.length?'<div class="verdict v-bad"><b>Cours à reprendre en priorité</b>'+esc(weak.join(' · '))+'</div>':
       '<div class="verdict v-ok"><b>Aucun cours en difficulté majeure</b>Continue à suivre ton planning de révisions.</div>'))+
     '<div style="text-align:left;margin-bottom:20px"><div class="sec-title">'+(isAnn?'Détail par année':'Détail par cours')+'</div>'+rows+'</div>'+
     '<div class="r-btns">'+
@@ -4936,7 +5046,7 @@ function annSync(ah){
   Object.keys(ah.s).forEach(function(sn){
     var kw=noAcc(String((ah.k||{})[sn]||'')).toLowerCase(),n0=noAcc(sn).toLowerCase();
     var f=D.folders.find(function(x){var n=noAcc(x.name||'').toLowerCase();return !x.archived&&(n===n0||(kw&&n.indexOf(kw)>=0));});
-    if(f&&f.annH!==ah.s[sn])jobs.push(function(){return suiviCall('takea',{s:sn}).then(function(c){return annApply(f,'folder',c.txt,ah.s[sn]);});});
+    if(f&&f.annH!==ah.s[sn]&&!f.annMaj)jobs.push(function(){return suiviCall('takea',{s:sn}).then(function(c){return annApply(f,'folder',c.txt,ah.s[sn]);});});
   });
   D.folders.forEach(function(f){if(f.archived)return;(f.decks||[]).forEach(function(d){
     var h=d.sid&&ah.c&&ah.c[d.sid];
@@ -4982,7 +5092,7 @@ function autoTakeQ(it){
 // Ajoute aux fiches express d'Informatique médicale les notions des nouveaux sujets.
 // Une seule fois par cours : repère dans la fiche + deck.fxMaj ; rien n'est retiré de la fiche existante.
 // ════════════════════════════════════════
-var FXMAJ_URLS=['maj/fx-info-2026-12-14.json','maj/fx-gen-2026-12-14c.json','maj/fx-bq-2026-12-14.json'],FXMAJ_BUSY=false,done=0;
+var FXMAJ_URLS=[],FXMAJ_BUSY=false,done=0;
 function fxMajFind(sid,it,fre){
   var deck=null;
   D.folders.forEach(function(f){(f.decks||[]).forEach(function(d){if(d.sid===sid)deck=d;});});
@@ -5049,6 +5159,7 @@ function fxMaj(){
   if(FXMAJ_BUSY||!window.ficheStore)return Promise.resolve(0);
   if(!D||!D.folders||!D.folders.length||navigator.onLine===false)return Promise.resolve(0);
   FXMAJ_BUSY=true;
+  try{newDecksMaj();}catch(e){console.warn('newDecks',e);}
   var tot=0;
   return FXMAJ_URLS.reduce(function(pr,u){return pr.then(function(){return fxMajPack(u).then(function(k){tot+=k||0;});});},Promise.resolve()).then(function(){return annMaj().catch(function(){});}).then(function(){try{return bookAnatMaj();}catch(e){console.warn('bookAnat',e);}}).then(function(){
     if(tot&&CUR.deck&&document.getElementById('ficheArea')){try{renderFiche();}catch(e){}}
@@ -5057,12 +5168,12 @@ function fxMaj(){
 }
 window.fxMaj=fxMaj;
 // Annales par cours (corrigées) poussées depuis un paquet : remplacent celles du cours, une seule fois par version
-var ANNMAJ_URLS=['maj/ann-bq-2026-12-15.json','maj/ann-info-2026-12-22.json','maj/ann-gen-2026-12-22.json'];
+var ANNMAJ_URLS=['maj/ann-para-2026-12-22.json'];
 function annMajPack(url){
   return fetch(url+'?_v='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(P){
     var fre=new RegExp(P.folder),used={},n=0,jobs=[];
     Object.keys(P.items).forEach(function(key){
-      var it=P.items[key],deck=fxMajFind('annmaj_'+key,it,fre);
+      var it=P.items[key],deck=fxMajFind(key,it,fre);
       if(!deck||used[deck.id])return;used[deck.id]=1;
       if(deck.annMaj===P.ver)return;
       jobs.push(function(){
@@ -5073,8 +5184,19 @@ function annMajPack(url){
         return window.annStore.set(k,v).then(function(){deck.nAnn=annCount(v);deck.annY=sets.map(function(x){return x.y;});deck.annMaj=P.ver;n++;});
       });
     });
+    // annales de toute la matière (mode examen) : même paquet, clé « folderTxt »
+    if(P.folderTxt){
+      var F=(D.folders||[]).find(function(x){return !x.archived&&fre.test(noAcc(x.name||'').toLowerCase());});
+      if(F&&F.annMaj!==P.ver)jobs.push(function(){
+        var sv=QIMP;QIMP={rej:0,noOk:0};var sets=annMerge(parseAnnSets(P.folderTxt));QIMP=sv;
+        if(!sets.length)return;
+        var v={sets:sets,updatedAt:Date.now()},k=annKey('folder',F.id);
+        ANN_CACHE[k]=v;annLocalSet(k,v);
+        return window.annStore.set(k,v).then(function(){F.nAnn=annCount(v);F.annY=sets.map(function(x){return x.y;});F.annMaj=P.ver;n++;});
+      });
+    }
     return jobs.reduce(function(pr,j){return pr.then(j).catch(function(e){console.warn('annMaj',e);});},Promise.resolve()).then(function(){
-      if(n){dbSave();toast('Annales ajoutées dans '+n+' cours ('+P.label+')');}return n;});
+      if(n){dbSave();toast('Annales mises à jour ('+P.label+')');}return n;});
   }).catch(function(e){console.warn('annMaj',url,e);return 0;});
 }
 function annMaj(){return ANNMAJ_URLS.reduce(function(pr,u){return pr.then(function(){return annMajPack(u);});},Promise.resolve());}
@@ -5096,6 +5218,24 @@ function bookAnatMaj(){
   return Promise.resolve(made);
 }
 window.bookAnatMaj=bookAnatMaj;
+// Cours absents du Suivi (pas de ronéo associée) mais au programme : on crée le cours vide, rempli ensuite par les paquets de mise à jour
+var NEWDECKS=[{f:/parasito/,sid:'9-8',name:'Aspergillose pneumocystose'},{f:/parasito/,sid:'9-9',name:'Ectoparasitoses'}];
+function newDecksMaj(){
+  var made=0;
+  NEWDECKS.forEach(function(b){
+    var ex=false;(D.folders||[]).forEach(function(f){(f.decks||[]).forEach(function(d){if(d.sid===b.sid)ex=true;});});
+    if(ex)return;
+    var F=(D.folders||[]).find(function(f){return !f.archived&&b.f.test(noAcc(f.name||'').toLowerCase());});
+    if(!F)return;if(!F.decks)F.decks=[];
+    var start=today(),js=[0,1,3,7,12,19];
+    F.decks.push({id:uid(),name:b.name,cards:[],sessions:[],createdAt:Date.now(),relearn:false,sid:b.sid,auto:true,
+      jSchedule:js,plan:js.map(function(o){return mkEntry(o,addDays(start,o),'normal');}),autoPlan:false});
+    made++;
+  });
+  if(made){dbSave();toast(made+' cours ajouté'+(made>1?'s':'')+' (Parasitologie)');}
+  return made;
+}
+window.newDecksMaj=newDecksMaj;
 // ════════════════════════════════════════
 // RÉCUPÉRATION DES COURS DISPARUS (bug de synchro d'octobre 2026)
 // Les cours préparés la nuit restent dans le Drive ; on les ré-importe via le Suivi (action « take »).

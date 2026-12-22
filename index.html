@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.30-2026-12-22-bmcp">
+<meta name="app-build" content="v16.31-2026-12-22-cartesx">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -1265,6 +1265,7 @@ body.an-noscroll{overflow:hidden}
       <button class="tog" id="togHard" onclick="setFilter('hard')">Difficiles</button>
       <button class="tog" id="togWrite" onclick="setWriteMode(!ST.writeMode)">Mode écriture</button>
       <button class="tog" id="togReverse" onclick="setReverse(!ST.reverse)">Inversé</button>
+      <button class="tog" id="togExpress" onclick="setExpress(!ST.express)" style="display:none" title="Seulement les notions de la fiche express">⚡ Cartes express</button>
       <button class="tog" id="togStrictStudy" onclick="toggleStudyStrict()" style="display:none">Correction stricte</button>
     </div>
     <div id="studyArea">
@@ -1769,7 +1770,7 @@ function deckPending(d){
   if(d.pending===true)return true;
   if(d.pending===false)return false;
   // anciens cours (sans le drapeau) : ni session validée, ni échéance faite
-  return !(d.sessions&&d.sessions.length)&&!(d.plan||[]).some(function(e){return e.done;});
+  return !(d.sessions||[]).some(function(x){return x.mode!=='express';})&&!(d.plan||[]).some(function(e){return e.done;});
 }
 // Au moment du J0 : le planning est recalculé à partir d'AUJOURD'HUI (et non du jour d'ajout des cartes)
 function activateDeck(deck){
@@ -2355,6 +2356,7 @@ function openDeck(id){EVK='series';FICHE_KIND='n';
   if(!CUR.folder)return;
   CUR.deck=CUR.folder.decks.find(function(d){return d.id===id;});
   if(!CUR.deck)return;
+  ST.express=false;
   document.getElementById('btnAdd').textContent='+ Carte';
   document.getElementById('bcDeckFolder').textContent=CUR.folder.name;
   document.getElementById('bcDeck').textContent=CUR.deck.name;
@@ -2504,7 +2506,7 @@ function missingHtml(res){
 
 function bumpCard(cardId,ok){
   if(!CUR.deck)return;
-  var c=(CUR.deck.cards||[]).find(function(x){return x.id===cardId;});
+  var c=cardById(cardId);
   if(!c)return;
   if(!c.stats)c.stats={ok:0,ko:0};
   if(ok){c.stats.ok++;c.stats.streak=0;}else{c.stats.ko++;c.stats.streak=(c.stats.streak||0)+1;}
@@ -2512,7 +2514,7 @@ function bumpCard(cardId,ok){
 var STREAK_BAD=3;
 function fixFail(cardId){
   if(!CUR.deck)return;
-  var c=(CUR.deck.cards||[]).find(function(x){return x.id===cardId;});
+  var c=cardById(cardId);
   if(!c||!c.stats)return;
   if(c.stats.ko>0)c.stats.ko--;
   c.stats.ok++;c.stats.streak=0;
@@ -2537,10 +2539,22 @@ function isHard(c){
 // ════════════════════════════════════════
 var ST={cards:[],idx:0,flipped:false,results:{},first:{},writes:{},filter:'order',writeMode:false,strict:false,reverse:false,remed:false,remedIds:[],remedLow:false};
 
+function stCards(){if(!CUR.deck)return [];var x=CUR.deck.cardsX||[];if(ST.express&&x.length)return x;return CUR.deck.cards||[];}
+function cardById(id){if(!CUR.deck)return null;return (CUR.deck.cards||[]).concat(CUR.deck.cardsX||[]).find(function(x){return x.id===id;})||null;}
+function setExpress(on){
+  if(on&&!(CUR.deck&&(CUR.deck.cardsX||[]).length)){toast('Pas encore de cartes express pour ce cours');return;}
+  ST.express=on;progClear('study');syncExpressTog();
+  toast(on?'Cartes express ⚡ : les notions de la fiche express ('+CUR.deck.cardsX.length+' cartes)':'Toutes les cartes du cours');
+  startStudy();
+}
+function syncExpressTog(){var b=document.getElementById('togExpress');if(!b)return;var has=!!(CUR.deck&&(CUR.deck.cardsX||[]).length);b.style.display=has?'':'none';if(!has)ST.express=false;b.classList.toggle('on',!!ST.express);}
 function studyEntry(){
   if(!CUR.deck)return;
+  syncExpressTog();
   var p=progLoad('study');
-  var cards=CUR.deck.cards||[];
+  if(p&&p.express&&(CUR.deck.cardsX||[]).length)ST.express=true;else if(p)ST.express=false;
+  syncExpressTog();
+  var cards=stCards();
   document.getElementById('studyResult').style.display='none';
   if(p&&p.order&&p.order.length&&cards.length&&p.idx<p.order.length){
     document.getElementById('studyArea').style.display='block';
@@ -2558,7 +2572,8 @@ function studyEntry(){
 function resumeStudy(){
   var p=progLoad('study');
   if(!p){startStudy();return;}
-  var byId={};(CUR.deck.cards||[]).forEach(function(c){byId[c.id]=c;});
+  ST.express=!!(p.express&&(CUR.deck.cardsX||[]).length);syncExpressTog();
+  var byId={};stCards().forEach(function(c){byId[c.id]=c;});
   var cards=p.order.map(function(id){return byId[id];}).filter(Boolean);
   if(!cards.length){startStudy();return;}
   ST.cards=cards;
@@ -2590,7 +2605,7 @@ function progSaveStudy(){
     order:ST.cards.map(function(c){return c.id;}),
     idx:ST.idx,results:ST.results,first:ST.first,writes:ST.writes,
     filter:ST.filter,writeMode:ST.writeMode,strict:ST.strict,reverse:ST.reverse,
-    remed:ST.remed,remedIds:ST.remedIds,remedLow:ST.remedLow
+    remed:ST.remed,remedIds:ST.remedIds,remedLow:ST.remedLow,express:!!ST.express
   });
 }
 
@@ -2598,7 +2613,7 @@ function startStudy(){
   if(!CUR.deck)return;
   ST.remed=false;
   ST.flipped=false;ST.idx=0;
-  var cards=CUR.deck.cards||[];
+  var cards=stCards();
   if(ST.filter==='shuffle'){ST.results={};ST.first={};ST.reQ={};ST.writes={};ST.cards=shuffle(cards.slice());}
   else if(ST.filter==='failed'){
     var failed=cards.filter(function(c){return ST.results[c.id]===false;});
@@ -2878,6 +2893,12 @@ function saveSession(mode,pctOverride,yesOverride,totalOverride){
     if(!CUR.deck.sessions)CUR.deck.sessions=[];
     CUR.deck.sessions.push({date:Date.now(),score:pctOverride!==undefined?pctOverride:scorePct(FRa),yes:yesOverride!==undefined?yesOverride:ka.filter(function(k){return FRa[k];}).length,total:totalOverride!==undefined?totalOverride:ka.length,mode:mode,arch:true});
     dbSave();toast('Session enregistrée (matière archivée : pas de planning)');renderFolder();switchTab('stats');return;
+  }
+  if(mode==='classic'&&ST.express){
+    var FRx=(ST.first&&Object.keys(ST.first).length)?ST.first:ST.results,kx=Object.keys(FRx);
+    if(!CUR.deck.sessions)CUR.deck.sessions=[];
+    CUR.deck.sessions.push({date:Date.now(),score:scorePct(FRx),yes:kx.filter(function(k){return FRx[k];}).length,total:kx.length,mode:'express',arch:true});
+    dbSave();toast('Révision express enregistrée ⚡ (le planning des J ne bouge pas)');renderFolder();switchTab('stats');return;
   }
   var wasPending=activateDeck(CUR.deck); // J0 : le planning démarre aujourd'hui
   var FR=(mode==='classic'&&ST.first&&Object.keys(ST.first).length)?ST.first:ST.results;
@@ -4396,7 +4417,7 @@ function renderStats(){
   var st=deckStatus(d);
   var plan=(d.plan||[]).slice();sortPlan(plan);
   var sess=d.sessions||[];
-  var icons={classic:'📖',learn:'✏️',eval:'📝'};
+  var icons={classic:'📖',learn:'✏️',eval:'📝',express:'⚡'};
   var typeLbl={normal:'',recovery:'rattrapage',extra:'contrôle',libre:'libre'};
 
   var planRows=plan.map(function(e){
@@ -5175,7 +5196,7 @@ function fxMaj(){
   FXMAJ_BUSY=true;
   try{newDecksMaj();}catch(e){console.warn('newDecks',e);}
   var tot=0;
-  return FXMAJ_URLS.reduce(function(pr,u){return pr.then(function(){return fxMajPack(u).then(function(k){tot+=k||0;});});},Promise.resolve()).then(function(){return annMaj().catch(function(){});}).then(function(){return deckMaj().catch(function(){});}).then(function(){try{return bookAnatMaj();}catch(e){console.warn('bookAnat',e);}}).then(function(){
+  return FXMAJ_URLS.reduce(function(pr,u){return pr.then(function(){return fxMajPack(u).then(function(k){tot+=k||0;});});},Promise.resolve()).then(function(){return annMaj().catch(function(){});}).then(function(){return deckMaj().catch(function(){});}).then(function(){return cxMaj();}).then(function(){try{return bookAnatMaj();}catch(e){console.warn('bookAnat',e);}}).then(function(){
     if(tot&&CUR.deck&&document.getElementById('ficheArea')){try{renderFiche();}catch(e){}}
     FXMAJ_BUSY=false;return tot;
   });
@@ -5279,6 +5300,26 @@ function deckMajPack(url){
 }
 function deckMaj(){if(!window.ficheStore)return Promise.resolve(0);return DECKMAJ_URLS.reduce(function(pr,u){return pr.then(function(){return deckMajPack(u).catch(function(e){console.warn('deckMaj',u,e);});});},Promise.resolve());}
 window.deckMaj=deckMaj;
+// Cartes express : cartes sur les seules notions de la fiche express (deck.cardsX), révisables à part
+var CXMAJ_URLS=['maj/cardsx-2026-12-22.json'];
+function cxMajPack(url){
+  return fetch(url+'?_v='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(P){
+    var n=0;
+    Object.keys(P.items).forEach(function(sid){
+      var deck=fxMajFind(sid,{kw:[]},new RegExp(P.folder||'.'));
+      if(!deck||deck.cxMaj===P.ver)return;
+      var old={};(deck.cardsX||[]).forEach(function(c){old[noAcc(c.question).toLowerCase()]=c;});
+      var nc=parseCardsText(P.items[sid]);
+      if(!nc.length)return;
+      nc.forEach(function(c){var o=old[noAcc(c.question).toLowerCase()];if(o){c.id=o.id;if(o.stats)c.stats=o.stats;}});
+      deck.cardsX=nc;deck.cxMaj=P.ver;n++;
+    });
+    if(n){dbSave();toast('Cartes express ajoutées ('+n+' cours)');}
+    return n;
+  });
+}
+function cxMaj(){return CXMAJ_URLS.reduce(function(pr,u){return pr.then(function(){return cxMajPack(u).catch(function(e){console.warn('cxMaj',u,e);});});},Promise.resolve());}
+window.cxMaj=cxMaj;
 // ════════════════════════════════════════
 // RÉCUPÉRATION DES COURS DISPARUS (bug de synchro d'octobre 2026)
 // Les cours préparés la nuit restent dans le Drive ; on les ré-importe via le Suivi (action « take »).

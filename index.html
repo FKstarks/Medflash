@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.31-2026-12-22-cartesx">
+<meta name="app-build" content="v16.32-2026-12-22-cartesx">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -1811,7 +1811,7 @@ function dueToday(deck){
 // apprentissage 1 · révision 2 · évaluation 3. Une évaluation faite juste après apprentissage/révision est minorée (fraîcheur),
 // et un gros écart entre modes empêche de classer le cours « bien mémorisé ».
 function dayScore(deck,t,fallback){
-  var ss=(deck.sessions||[]).filter(function(x){return tsToStr(x.date)===t;});
+  var ss=(deck.sessions||[]).filter(function(x){return x.mode!=='express'&&tsToStr(x.date)===t;});
   if(!ss.length)return fallback;
   var by={};
   ss.forEach(function(x){

@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.32-2026-12-22-cartesx">
+<meta name="app-build" content="v16.33-2026-12-22-cartesx">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -1770,7 +1770,7 @@ function deckPending(d){
   if(d.pending===true)return true;
   if(d.pending===false)return false;
   // anciens cours (sans le drapeau) : ni session validée, ni échéance faite
-  return !(d.sessions||[]).some(function(x){return x.mode!=='express';})&&!(d.plan||[]).some(function(e){return e.done;});
+  return !(d.sessions&&d.sessions.length)&&!(d.plan||[]).some(function(e){return e.done;});
 }
 // Au moment du J0 : le planning est recalculé à partir d'AUJOURD'HUI (et non du jour d'ajout des cartes)
 function activateDeck(deck){
@@ -1811,11 +1811,11 @@ function dueToday(deck){
 // apprentissage 1 · révision 2 · évaluation 3. Une évaluation faite juste après apprentissage/révision est minorée (fraîcheur),
 // et un gros écart entre modes empêche de classer le cours « bien mémorisé ».
 function dayScore(deck,t,fallback){
-  var ss=(deck.sessions||[]).filter(function(x){return x.mode!=='express'&&tsToStr(x.date)===t;});
+  var ss=(deck.sessions||[]).filter(function(x){return tsToStr(x.date)===t;});
   if(!ss.length)return fallback;
   var by={};
   ss.forEach(function(x){
-    var m=x.mode==='classic'?'classic':x.mode==='learn'?'learn':x.mode==='eval'?'eval':'other';
+    var m=(x.mode==='classic'||x.mode==='express')?'classic':x.mode==='learn'?'learn':x.mode==='eval'?'eval':'other';
     var w=Math.max(1,x.total||0);by[m]=by[m]||{w:0,s:0};by[m].w+=w;by[m].s+=w*(x.score||0);
   });
   var sc={};Object.keys(by).forEach(function(m){sc[m]=by[m].s/by[m].w;});
@@ -2894,12 +2894,6 @@ function saveSession(mode,pctOverride,yesOverride,totalOverride){
     CUR.deck.sessions.push({date:Date.now(),score:pctOverride!==undefined?pctOverride:scorePct(FRa),yes:yesOverride!==undefined?yesOverride:ka.filter(function(k){return FRa[k];}).length,total:totalOverride!==undefined?totalOverride:ka.length,mode:mode,arch:true});
     dbSave();toast('Session enregistrée (matière archivée : pas de planning)');renderFolder();switchTab('stats');return;
   }
-  if(mode==='classic'&&ST.express){
-    var FRx=(ST.first&&Object.keys(ST.first).length)?ST.first:ST.results,kx=Object.keys(FRx);
-    if(!CUR.deck.sessions)CUR.deck.sessions=[];
-    CUR.deck.sessions.push({date:Date.now(),score:scorePct(FRx),yes:kx.filter(function(k){return FRx[k];}).length,total:kx.length,mode:'express',arch:true});
-    dbSave();toast('Révision express enregistrée ⚡ (le planning des J ne bouge pas)');renderFolder();switchTab('stats');return;
-  }
   var wasPending=activateDeck(CUR.deck); // J0 : le planning démarre aujourd'hui
   var FR=(mode==='classic'&&ST.first&&Object.keys(ST.first).length)?ST.first:ST.results;
   var pct=pctOverride!==undefined?pctOverride:scorePct(FR);
@@ -2907,7 +2901,7 @@ function saveSession(mode,pctOverride,yesOverride,totalOverride){
   var yes=yesOverride!==undefined?yesOverride:keys.filter(function(k){return FR[k];}).length;
   var total=totalOverride!==undefined?totalOverride:keys.length;
   if(!CUR.deck.sessions)CUR.deck.sessions=[];
-  CUR.deck.sessions.push({date:Date.now(),score:pct,yes:yes,total:total,mode:mode});
+  CUR.deck.sessions.push({date:Date.now(),score:pct,yes:yes,total:total,mode:(mode==='classic'&&ST.express)?'express':mode});
   var r=completeEntry(CUR.deck,pct);
   dbSave();
   if(mode==='eval'&&EV.remed&&EV.remed.ids&&EV.remed.ids.length){

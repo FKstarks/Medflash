@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.27-2026-12-22-parasito-cours-complets">
+<meta name="app-build" content="v16.28-2026-12-22-partiels-5-janvier">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -4494,7 +4494,7 @@ function regenCurrentPlan(){
 // Deux vagues de partiels. Une matière rejoint une vague par sa date d'examen ; sans date, par son nom.
 var RY_WAVES=[
   {id:'dec',label:'Décembre',short:'Déc',exam:'2026-12-16',re:/anat|biomedecine quant|informatique|genetique/},
-  {id:'jan',label:'Janvier',short:'Jan',exam:'2027-01-14',re:/ssh|sciences humaines|bmc|parasit|virolog/}
+  {id:'jan',label:'Janvier',short:'Jan',exam:'2027-01-05',re:/ssh|sciences humaines|bmc|parasit|virolog/}
 ];
 var RY_MARGE=3;          // jours sans nouveau cours juste avant chaque partiel (QCM, annales)
 var RY_J_BEAUCOUP=6;     // au-delà de ce nombre de J, un jour léger ne propose que les J (sauf urgence)
@@ -4506,7 +4506,7 @@ var RY_IC={swap:'<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentC
 
 function ryWaveOf(name,exam){
   var i;
-  if(exam){for(i=0;i<RY_WAVES.length;i++)if(RY_WAVES[i].exam===exam)return RY_WAVES[i];return null;}
+  if(exam){for(i=0;i<RY_WAVES.length;i++)if(Math.abs(diffDays(RY_WAVES[i].exam,exam))<=15)return RY_WAVES[i];return null;}
   var n=recNorm(name);
   for(i=0;i<RY_WAVES.length;i++)if(RY_WAVES[i].re.test(n))return RY_WAVES[i];
   return null;

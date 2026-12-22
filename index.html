@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.29-2026-12-22-cours-dans-l-ordre">
+<meta name="app-build" content="v16.30-2026-12-22-bmcp">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -5096,7 +5096,7 @@ function autoTakeQ(it){
 // Ajoute aux fiches express d'Informatique médicale les notions des nouveaux sujets.
 // Une seule fois par cours : repère dans la fiche + deck.fxMaj ; rien n'est retiré de la fiche existante.
 // ════════════════════════════════════════
-var FXMAJ_URLS=['maj/fx-para-2026-12-22.json'],FXMAJ_BUSY=false,done=0;
+var FXMAJ_URLS=['maj/fx-para-2026-12-22.json','maj/fx-bmcp-2026-12-22.json'],FXMAJ_BUSY=false,done=0;
 function fxMajFind(sid,it,fre){
   var deck=null;
   D.folders.forEach(function(f){(f.decks||[]).forEach(function(d){if(d.sid===sid)deck=d;});});
@@ -5182,7 +5182,7 @@ function fxMaj(){
 }
 window.fxMaj=fxMaj;
 // Annales par cours (corrigées) poussées depuis un paquet : remplacent celles du cours, une seule fois par version
-var ANNMAJ_URLS=['maj/ann-para-2026-12-22.json'];
+var ANNMAJ_URLS=['maj/ann-para-2026-12-22.json','maj/ann-bmcp-2026-12-22.json'];
 function annMajPack(url){
   return fetch(url+'?_v='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(P){
     var fre=new RegExp(P.folder),used={},n=0,jobs=[];
@@ -5233,9 +5233,9 @@ function bookAnatMaj(){
 }
 window.bookAnatMaj=bookAnatMaj;
 // Cours absents du Suivi (pas de ronéo associée) mais au programme : on crée le cours vide, rempli ensuite par les paquets de mise à jour
-var NEWDECKS=[{f:/parasito/,sid:'9-8',name:'Aspergillose pneumocystose'},{f:/parasito/,sid:'9-9',name:'Ectoparasitoses'}];
+var NEWDECKS=[{f:/parasito/,sid:'9-8',name:'Aspergillose pneumocystose',m:'Parasitologie'},{f:/parasito/,sid:'9-9',name:'Ectoparasitoses',m:'Parasitologie'},{f:/bmcp|bases mol|biologie mol/,sid:'8-8',name:'Cycle cellulaire oncogènes',m:'BMCP'}];
 function newDecksMaj(){
-  var made=0;
+  var made=0,mats={};
   NEWDECKS.forEach(function(b){
     var ex=false;(D.folders||[]).forEach(function(f){(f.decks||[]).forEach(function(d){if(d.sid===b.sid)ex=true;});});
     if(ex)return;
@@ -5244,14 +5244,14 @@ function newDecksMaj(){
     var start=today(),js=[0,1,3,7,12,19];
     F.decks.push({id:uid(),name:b.name,cards:[],sessions:[],createdAt:Date.now(),relearn:false,sid:b.sid,auto:true,
       jSchedule:js,plan:js.map(function(o){return mkEntry(o,addDays(start,o),'normal');}),autoPlan:false});
-    made++;
+    made++;mats[b.m]=1;
   });
-  if(made){dbSave();toast(made+' cours ajouté'+(made>1?'s':'')+' (Parasitologie)');}
+  if(made){dbSave();toast(made+' cours ajouté'+(made>1?'s':'')+' ('+Object.keys(mats).join(', ')+')');}
   return made;
 }
 window.newDecksMaj=newDecksMaj;
 // Contenu complet (cartes, QCM d'entraînement, fiche de révision) des cours créés sans ronéo dans le Suivi
-var DECKMAJ_URLS=['maj/deck-para-2026-12-22.json'];
+var DECKMAJ_URLS=['maj/deck-para-2026-12-22.json','maj/deck-bmcp-2026-12-22.json'];
 function deckMajPack(url){
   return fetch(url+'?v='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(P){
     var fre=new RegExp(P.folder),n=0,jobs=[];

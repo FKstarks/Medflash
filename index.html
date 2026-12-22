@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.26-2026-12-22-parasito-fiches-express">
+<meta name="app-build" content="v16.27-2026-12-22-parasito-cours-complets">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -5171,7 +5171,7 @@ function fxMaj(){
   FXMAJ_BUSY=true;
   try{newDecksMaj();}catch(e){console.warn('newDecks',e);}
   var tot=0;
-  return FXMAJ_URLS.reduce(function(pr,u){return pr.then(function(){return fxMajPack(u).then(function(k){tot+=k||0;});});},Promise.resolve()).then(function(){return annMaj().catch(function(){});}).then(function(){try{return bookAnatMaj();}catch(e){console.warn('bookAnat',e);}}).then(function(){
+  return FXMAJ_URLS.reduce(function(pr,u){return pr.then(function(){return fxMajPack(u).then(function(k){tot+=k||0;});});},Promise.resolve()).then(function(){return annMaj().catch(function(){});}).then(function(){return deckMaj().catch(function(){});}).then(function(){try{return bookAnatMaj();}catch(e){console.warn('bookAnat',e);}}).then(function(){
     if(tot&&CUR.deck&&document.getElementById('ficheArea')){try{renderFiche();}catch(e){}}
     FXMAJ_BUSY=false;return tot;
   });
@@ -5246,6 +5246,35 @@ function newDecksMaj(){
   return made;
 }
 window.newDecksMaj=newDecksMaj;
+// Contenu complet (cartes, QCM d'entraînement, fiche de révision) des cours créés sans ronéo dans le Suivi
+var DECKMAJ_URLS=['maj/deck-para-2026-12-22.json'];
+function deckMajPack(url){
+  return fetch(url+'?v='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(P){
+    var fre=new RegExp(P.folder),n=0,jobs=[];
+    Object.keys(P.items).forEach(function(sid){
+      var it=P.items[sid],deck=fxMajFind(sid,{kw:[]},fre);
+      if(!deck||deck.deckMaj===P.ver)return;
+      jobs.push(function(){
+        if(!(deck.cards||[]).length&&it.cards)deck.cards=parseCardsText(it.cards);
+        if(it.qcm){var sv=QIMP;QIMP={rej:0,noOk:0};var se=parseQSeries(String(it.qcm).trim());QIMP=sv;if(se.length){deck.qSeries=se;deck.lastSeriesIdx=-1;}}
+        if(!it.fiche){deck.deckMaj=P.ver;n++;return;}
+        var F=null;(D.folders||[]).forEach(function(f){if((f.decks||[]).indexOf(deck)>=0)F=f;});
+        var sib=F?(F.decks||[]).filter(function(d){return d!==deck&&d.hasFiche&&!d.deckMaj&&NEWDECKS.every(function(b){return b.sid!==d.sid;});}):[];
+        var envP=sib.length?window.ficheStore.get(sib[0].id).then(function(f){return f&&f.html&&/<body[^>]*>[\s\S]*<\/body>/i.test(f.html)?f.html:null;},function(){return null;}):Promise.resolve(null);
+        return envP.then(function(env){
+          env=env||'<!DOCTYPE html><html><head><meta charset="utf-8"></head><body></body></html>';
+          var h=String(env).replace(/(<body[^>]*>)[\s\S]*(<\/body>)/i,function(m,a,b){return a+it.fiche+b;});
+          var o={html:h,rapport:''};
+          return window.ficheStore.set(deck.id,o).then(function(){FICHE_CACHE[deck.id]=o;deck.hasFiche=true;deck.deckMaj=P.ver;n++;});
+        });
+      });
+    });
+    return jobs.reduce(function(pr,j){return pr.then(j).catch(function(e){console.warn('deckMaj',e);});},Promise.resolve()).then(function(){
+      if(n){dbSave();toast(n+' cours complété'+(n>1?'s':'')+' (cartes, QCM, fiche)');}return n;});
+  });
+}
+function deckMaj(){if(!window.ficheStore)return Promise.resolve(0);return DECKMAJ_URLS.reduce(function(pr,u){return pr.then(function(){return deckMajPack(u).catch(function(e){console.warn('deckMaj',u,e);});});},Promise.resolve());}
+window.deckMaj=deckMaj;
 // ════════════════════════════════════════
 // RÉCUPÉRATION DES COURS DISPARUS (bug de synchro d'octobre 2026)
 // Les cours préparés la nuit restent dans le Drive ; on les ré-importe via le Suivi (action « take »).

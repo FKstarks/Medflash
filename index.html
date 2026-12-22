@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.28-2026-12-22-partiels-5-janvier">
+<meta name="app-build" content="v16.29-2026-12-22-cours-dans-l-ordre">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -2290,20 +2290,24 @@ function openFolder(id){
 // sinon date d'ajout dans MedFlash. Affichage seulement : l'ordre enregistré ne change pas.
 function deckOrder(f){
   var cache=null;try{cache=JSON.parse(localStorage.getItem('mf_suivi_cache')||'null');}catch(e){}
-  var byId={},same=[],fn=recNorm(f.name);
+  var byId={},byIx={},same=[],fn=recNorm(f.name);
   if(cache&&cache.subj)cache.subj.forEach(function(o){
     var on=recNorm(o.n),ok=on&&fn&&(on===fn||on.indexOf(fn)>=0||fn.indexOf(on)>=0);
-    (o.cs||[]).forEach(function(c){if(!c.d)return;byId[c.id]=c.d;if(ok)same.push({n:recNorm(c.t),d:c.d});});
+    (o.cs||[]).forEach(function(c,j){if(!c.d)return;byId[c.id]=c.d;byIx[c.id]=j;if(ok)same.push({n:recNorm(c.t),d:c.d});});
   });
   function dateOf(d){
-    if(d.sid&&byId[d.sid])return byId[d.sid];
+    // la date du cours est gardée sur le cours : l'ordre reste juste sur un appareil sans cache du Suivi
+    if(d.sid&&byId[d.sid]){if(d.cdate!==byId[d.sid])d.cdate=byId[d.sid];return byId[d.sid];}
+    if(d.cdate)return d.cdate;
     var n=recNorm(d.name).replace(/^fiche /,''),hit=null;
     same.forEach(function(c){if(!hit&&c.n===n)hit=c.d;});
     if(!hit&&n.length>4)same.forEach(function(c){if(!hit&&c.n.length>4&&(c.n.indexOf(n)>=0||n.indexOf(c.n)>=0))hit=c.d;});
     return hit||(d.createdAt?dStr(new Date(d.createdAt)):'9999-99-99');
   }
-  return (f.decks||[]).map(function(d,i){return {d:d,k:dateOf(d),i:i};})
-    .sort(function(a,b){return a.k<b.k?-1:a.k>b.k?1:a.i-b.i;}).map(function(x){return x.d;});
+  // même jour : ordre du programme dans le Suivi (sinon numéro du cours), puis ordre d'ajout
+  function ixOf(d){if(d.sid&&byIx[d.sid]!=null){d.cix=byIx[d.sid];return byIx[d.sid];}if(d.cix!=null)return d.cix;var m=String(d.sid||'').match(/^\d+-(\d+)$/);return m?parseInt(m[1],10):999;}
+  return (f.decks||[]).map(function(d,i){return {d:d,k:dateOf(d),x:ixOf(d),i:i};})
+    .sort(function(a,b){return a.k<b.k?-1:a.k>b.k?1:(a.x-b.x)||(a.i-b.i);}).map(function(x){return x.d;});
 }
 function openHardFromFolder(){
   if(!CUR.folder)return;var d=(CUR.folder.decks||[]).find(function(x){return (x.cards||[]).some(isHard);});

@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.33-2026-12-22-cartesx">
+<meta name="app-build" content="v16.34-2026-12-23-annales">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -5197,7 +5197,7 @@ function fxMaj(){
 }
 window.fxMaj=fxMaj;
 // Annales par cours (corrigées) poussées depuis un paquet : remplacent celles du cours, une seule fois par version
-var ANNMAJ_URLS=['maj/ann-para-2026-12-22.json','maj/ann-bmcp-2026-12-22.json'];
+var ANNMAJ_URLS=['maj/ann-para-2026-12-23.json','maj/ann-bmcp-2026-12-23.json'];
 function annMajPack(url){
   return fetch(url+'?_v='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(P){
     var fre=new RegExp(P.folder),used={},n=0,jobs=[];

@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.38-2026-12-27-bmcpfx3">
+<meta name="app-build" content="v16.39-2026-12-27-bmcpcc">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -5266,17 +5266,19 @@ function newDecksMaj(){
 }
 window.newDecksMaj=newDecksMaj;
 // Contenu complet (cartes, QCM d'entraînement, fiche de révision) des cours créés sans ronéo dans le Suivi
-var DECKMAJ_URLS=['maj/deck-para-2026-12-22.json','maj/deck-bmcp-2026-12-22.json'];
+var DECKMAJ_URLS=['maj/deck-para-2026-12-22.json','maj/deck-bmcp-2026-12-22.json','maj/deck-bmcp-cc-2026-12-27.json'];
 function deckMajPack(url){
   return fetch(url+'?v='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(P){
     var fre=new RegExp(P.folder),n=0,jobs=[];
     Object.keys(P.items).forEach(function(sid){
       var it=P.items[sid],deck=fxMajFind(sid,{kw:[]},fre);
-      if(!deck||deck.deckMaj===P.ver)return;
+      if(!deck||deck.deckMaj===P.ver||(deck.deckMajs&&deck.deckMajs[P.ver]))return;
       jobs.push(function(){
         if(!(deck.cards||[]).length&&it.cards)deck.cards=parseCardsText(it.cards);
+        if(it.cardsAdd){var have={};(deck.cards||[]).forEach(function(c){have[lkNorm(c.question)]=1;});var nc=parseCardsText(it.cardsAdd).filter(function(c){return !have[lkNorm(c.question)];});if(nc.length)deck.cards=(deck.cards||[]).concat(nc);}
+        var markDM=function(){deck.deckMajs=deck.deckMajs||{};if(deck.deckMaj)deck.deckMajs[deck.deckMaj]=1;deck.deckMajs[P.ver]=1;deck.deckMaj=P.ver;};
         if(it.qcm){var sv=QIMP;QIMP={rej:0,noOk:0};var se=parseQSeries(String(it.qcm).trim());QIMP=sv;if(se.length){deck.qSeries=se;deck.lastSeriesIdx=-1;}}
-        if(!it.fiche){deck.deckMaj=P.ver;n++;return;}
+        if(!it.fiche){markDM();n++;return;}
         var F=null;(D.folders||[]).forEach(function(f){if((f.decks||[]).indexOf(deck)>=0)F=f;});
         var sib=F?(F.decks||[]).filter(function(d){return d!==deck&&d.hasFiche&&!d.deckMaj&&NEWDECKS.every(function(b){return b.sid!==d.sid;});}):[];
         var envP=sib.length?window.ficheStore.get(sib[0].id).then(function(f){return f&&f.html&&/<body[^>]*>[\s\S]*<\/body>/i.test(f.html)?f.html:null;},function(){return null;}):Promise.resolve(null);
@@ -5284,7 +5286,7 @@ function deckMajPack(url){
           env=env||'<!DOCTYPE html><html><head><meta charset="utf-8"></head><body></body></html>';
           var h=String(env).replace(/(<body[^>]*>)[\s\S]*(<\/body>)/i,function(m,a,b){return a+it.fiche+b;});
           var o={html:h,rapport:''};
-          return window.ficheStore.set(deck.id,o).then(function(){FICHE_CACHE[deck.id]=o;deck.hasFiche=true;deck.deckMaj=P.ver;n++;});
+          return window.ficheStore.set(deck.id,o).then(function(){FICHE_CACHE[deck.id]=o;deck.hasFiche=true;markDM();n++;});
         });
       });
     });

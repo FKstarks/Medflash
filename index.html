@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.42-2026-12-29-parafix">
+<meta name="app-build" content="v16.43-2026-12-29-examfix">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -3362,7 +3362,10 @@ function genOpts(card,all){
   return shuffle(corrects.concat(wrongs)).slice(0,5);
 }
 
+// une seule zone de questions à la fois : les ids (qo, qc, qfb, qsub…) et .qopt sont cherchés dans tout le document
+function evIso(){['evalArea','examArea'].forEach(function(id){if(id!==EV.target){var el=document.getElementById(id);if(el&&el.querySelector('.qopt,#qfb,#qsub,.qroc-in,textarea'))el.innerHTML='';}});}
 function renderEvalQ(){
+  evIso();
   if(EV.qi>=EV.qs.length){EV.scope==='folder'?renderExamFinal():renderEvalFinal();return;}
   var q=EV.qs[EV.qi],tot=EV.qs.length,done=EV.qi;
   if(q.qroc){renderQroc(q,tot,done);return;}
@@ -3446,6 +3449,7 @@ function qrocHit(el,user){
 }
 function qrocPts(q,chk){var n=chk.filter(Boolean).length;return Math.min(1,n/(q.qroc.need||q.qroc.els.length));}
 function renderQroc(q,tot,done){
+  evIso();
   var R=q.qroc;
   document.getElementById(EV.target).innerHTML=
     '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px">'+

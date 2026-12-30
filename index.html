@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.44-2026-12-30-dig2">
+<meta name="app-build" content="v16.45-2026-12-30-dedup">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -5188,10 +5188,31 @@ function fxMajPack(url){
     });
   }).catch(function(e){console.warn('maj fiches express',url,e);toast('Fiches express : mise à jour impossible ('+((e&&e.message)||e)+')');return 0;});
 }
+function dedupDig2(){
+  // Doublon « Parasitoses digestives autochtones 2 » (même ronéo importée deux fois) : on n'en garde qu'un
+  if(D.dedupDig2)return;
+  D.folders.forEach(function(f){
+    if(f.archived||!/parasito/.test(noAcc(f.name||'').toLowerCase()))return;
+    var L=(f.decks||[]).filter(function(d){return /autochtones\s*2\s*$/.test(noAcc(d.name||'').toLowerCase().trim());});
+    if(L.length<2)return;
+    var sc=function(d){var st=(d.cards||[]).concat(d.cardsX||[]).filter(function(c){return c.stats&&(c.stats.seen||c.stats.reps||c.stats.n||Object.keys(c.stats).length);}).length;
+      return (d.sessions||[]).length*1000+st*10+(d.sid==='x1796924067668498'?5:0)+(d.annMaj?2:0)+(d.hasFiche?1:0);};
+    L.sort(function(a,b){return sc(b)-sc(a)||(a.createdAt||0)-(b.createdAt||0);});
+    var keep=L[0],gone=L.slice(1);
+    if(keep.sid!=='x1796924067668498'&&gone.some(function(d){return d.sid==='x1796924067668498';})){
+      keep.sid='x1796924067668498';delete keep.annMaj;delete keep.cxMaj;delete keep.deckMaj;delete keep.deckMajs;
+    }
+    keep.name='Parasitoses digestives autochtones 2';
+    f.decks=f.decks.filter(function(d){return gone.indexOf(d)<0;});
+    gone.forEach(function(d){try{if(window.ficheStore&&window.ficheStore.del)window.ficheStore.del(d.id);}catch(e){}});
+  });
+  D.dedupDig2=1;dbSave();
+}
 function fxMaj(){
   if(FXMAJ_BUSY||!window.ficheStore)return Promise.resolve(0);
   if(!D||!D.folders||!D.folders.length||navigator.onLine===false)return Promise.resolve(0);
   FXMAJ_BUSY=true;
+  try{dedupDig2();}catch(e){console.warn('dedup',e);}
   try{newDecksMaj();}catch(e){console.warn('newDecks',e);}
   var tot=0;
   return FXMAJ_URLS.reduce(function(pr,u){return pr.then(function(){return fxMajPack(u).then(function(k){tot+=k||0;});});},Promise.resolve()).then(function(){return annMaj().catch(function(){});}).then(function(){return deckMaj().catch(function(){});}).then(function(){return cxMaj();}).then(function(){try{return bookAnatMaj();}catch(e){console.warn('bookAnat',e);}}).then(function(){

@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.48-2026-12-30-viro2a">
+<meta name="app-build" content="v16.49-2026-12-30-viro2b">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -5188,6 +5188,21 @@ function fxMajPack(url){
     });
   }).catch(function(e){console.warn('maj fiches express',url,e);toast('Fiches express : mise à jour impossible ('+((e&&e.message)||e)+')');return 0;});
 }
+// Virologie refaite en cours regroupés (vx-*) : les anciens cours remplacés vont dans une matière archivée (rien n'est supprimé)
+var VIRO_ARCH=['10-5','10-7','10-8','10-9','x1796924048812201'];
+function viroArch(){
+  var F=(D.folders||[]).find(function(f){return !f.archived&&/virolog/.test(noAcc(f.name||'').toLowerCase());});
+  if(!F)return;
+  var have={};(F.decks||[]).forEach(function(d){if(/^vx-/.test(d.sid||''))have[d.sid]=1;});
+  if(!have['vx-4'])return; // les nouveaux cours doivent exister avant d'archiver les anciens
+  var mv=(F.decks||[]).filter(function(d){return VIRO_ARCH.indexOf(d.sid)>=0;});
+  if(!mv.length)return;
+  var A=(D.folders||[]).find(function(f){return f.archived&&f.viroArch;});
+  if(!A){A={id:uid(),name:'Virologie · anciens cours',emoji:F.emoji,color:F.color,examDate:F.examDate,examHistory:[],decks:[],archived:true,archivedAt:today(),viroArch:true};if(F.artKey)A.artKey=F.artKey;D.folders.push(A);}
+  mv.forEach(function(d){if((d.plan||[]).length){d.archPlan=d.plan;d.plan=[];}A.decks.push(d);});
+  F.decks=F.decks.filter(function(d){return mv.indexOf(d)<0;});
+  dbSave();toast(mv.length+' anciens cours de Virologie rangés dans les archives');
+}
 function dedupDig2(){
   // Doublon « Parasitoses digestives autochtones 2 » (même ronéo importée deux fois) : on n'en garde qu'un
   if(D.dedupDig2)return;
@@ -5216,6 +5231,7 @@ function fxMaj(){
   try{newDecksMaj();}catch(e){console.warn('newDecks',e);}
   var tot=0;
   return FXMAJ_URLS.reduce(function(pr,u){return pr.then(function(){return fxMajPack(u).then(function(k){tot+=k||0;});});},Promise.resolve()).then(function(){return annMaj().catch(function(){});}).then(function(){return deckMaj().catch(function(){});}).then(function(){return cxMaj();}).then(function(){try{return bookAnatMaj();}catch(e){console.warn('bookAnat',e);}}).then(function(){
+    try{viroArch();}catch(e){console.warn('viroArch',e);}
     if(tot&&CUR.deck&&document.getElementById('ficheArea')){try{renderFiche();}catch(e){}}
     FXMAJ_BUSY=false;return tot;
   });
@@ -5273,7 +5289,7 @@ function bookAnatMaj(){
 }
 window.bookAnatMaj=bookAnatMaj;
 // Cours absents du Suivi (pas de ronéo associée) mais au programme : on crée le cours vide, rempli ensuite par les paquets de mise à jour
-var NEWDECKS=[{f:/parasito/,sid:'9-8',name:'Aspergillose pneumocystose',m:'Parasitologie'},{f:/parasito/,sid:'9-9',name:'Ectoparasitoses',m:'Parasitologie'},{f:/bmcp|bases mol|biologie mol/,sid:'8-8',name:'Cycle cellulaire oncogènes',m:'BMCP'},{f:/virolog/,sid:'vx-4',name:'Pathogènes viraux 1 · Respiratoires et digestifs',m:'Virologie'},{f:/virolog/,sid:'vx-5',name:'Pathogènes viraux 2 · Éruptions et fièvres',m:'Virologie'},{f:/virolog/,sid:'vx-6',name:'Pathogènes viraux 3 · Système nerveux, mère-enfant, greffes',m:'Virologie'},{f:/virolog/,sid:'vx-7',name:'Pathogènes viraux 4 · Hépatites, VIH, EBV',m:'Virologie'}];
+var NEWDECKS=[{f:/parasito/,sid:'9-8',name:'Aspergillose pneumocystose',m:'Parasitologie'},{f:/parasito/,sid:'9-9',name:'Ectoparasitoses',m:'Parasitologie'},{f:/bmcp|bases mol|biologie mol/,sid:'8-8',name:'Cycle cellulaire oncogènes',m:'BMCP'},{f:/virolog/,sid:'vx-4',name:'Pathogènes viraux 1 · Respiratoires et digestifs',m:'Virologie'},{f:/virolog/,sid:'vx-5',name:'Pathogènes viraux 2 · Éruptions et fièvres',m:'Virologie'},{f:/virolog/,sid:'vx-6',name:'Pathogènes viraux 3 · Système nerveux, mère-enfant, greffes',m:'Virologie'},{f:/virolog/,sid:'vx-7',name:'Pathogènes viraux 4 · Hépatites, VIH, EBV',m:'Virologie'},{f:/virolog/,sid:'vx-8',name:'Lutte contre les virus · Antiviraux',m:'Virologie'},{f:/virolog/,sid:'vx-9',name:'Vaccins viraux · Tout le cours',m:'Virologie'}];
 function newDecksMaj(){
   var made=0,mats={};
   NEWDECKS.forEach(function(b){

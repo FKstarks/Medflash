@@ -11,7 +11,7 @@
 
 <!-- ===== PWA ===== -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="app-build" content="v16.43-2026-12-29-examfix">
+<meta name="app-build" content="v16.44-2026-12-30-dig2">
 <meta name="application-name" content="MedFlash">
 <meta name="apple-mobile-web-app-title" content="MedFlash">
 <meta name="description" content="Revisions espacees et flashcards pour les etudes de medecine.">
@@ -5270,7 +5270,7 @@ function newDecksMaj(){
 }
 window.newDecksMaj=newDecksMaj;
 // Contenu complet (cartes, QCM d'entraînement, fiche de révision) des cours créés sans ronéo dans le Suivi
-var DECKMAJ_URLS=['maj/deck-para-2026-12-22.json','maj/deck-bmcp-2026-12-22.json','maj/deck-bmcp-cc-2026-12-27.json','maj/deck-bmcp-tcbp-2026-12-27.json','maj/deck-ssh-2026-12-27.json'];
+var DECKMAJ_URLS=['maj/deck-para-2026-12-22.json','maj/deck-bmcp-2026-12-22.json','maj/deck-bmcp-cc-2026-12-27.json','maj/deck-bmcp-tcbp-2026-12-27.json','maj/deck-ssh-2026-12-27.json','maj/deck-para-dig2-2026-12-30.json'];
 function deckMajPack(url){
   return fetch(url+'?v='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(P){
     var fre=new RegExp(P.folder),n=0,jobs=[];
